@@ -1,0 +1,378 @@
+---
+loki:
+  # https://grafana.com/docs/loki/v3.3.x/operations/storage/schema/#storage-schema
+  # 사용할 스토리지 선택
+  schemaConfig:
+    configs:
+      # 하나의 데이터베이스에 두 가지 이상의 버전을 동시에 사용하기 위한 기능
+      #- from: 2019-07-01
+      #  store: boltdb
+      #  object_store: filesystem
+      #  schema: v11
+      #index:
+      #  prefix: index_
+      #  period: 24h
+      - from: 2024-04-01      # 내 시스템에 v13버전을 반영 시킬 날짜 - 임의 변경 O
+        # https://grafana.com/docs/loki/v3.3.x/configure/storage/#on-premise-deployment-minio-single-store
+        store: tsdb           # Block DB 방식
+        object_store: s3      # Storage 타입
+        schema: v13           # Loki 버전에 따라 달라짐 - v1~v5: bigtable, v6: boltdb, v7: boltdb-shipper, v8~11: chunks, v13: tsdb
+        index:                # 로그 파일 관리 방식 (Chunk도 포함)
+          prefix: index_      # 다른 Loki 인스턴스와 중복 고려
+          period: 24h         # 하루 단위로 인덱스 파일 생성
+        #chunk:
+        #  prefix: index_
+        #  period: 24h
+
+  # 스토리지에 로그 데이터를 저장할 때 어떤 인코딩 방식으로 압축할지
+  # https://grafana.com/docs/loki/v3.3.x/configure/#ingester
+  ingester:
+    # snappy (빠른 압축/해제 속도), gzip (높은 압축률), lz4(중간 속도, 중간 압축률), none
+    chunk_encoding: snappy
+
+    # 일정 시간 동안 쓰기 없으면 chunk를 flush → 메모리 절약
+    chunk_idle_period: 3m
+
+    # chunk write 완료 후 메모리에서 남아있는 시간 → 작게 잡아야 빨리 비워짐
+    chunk_retain_period: 30s
+
+    # chunk 최대 수명 → 이 시간이 지나면 무조건 flush (최후의 방어선)
+    max_chunk_age: 1h
+
+
+  # 컴포넌트간 Ring 구성을 위한 설정
+  # Loki 기본 권장 Private IP 대역(10.0.0.0/8, 100.64.0.0/10, 172.16.0.0/12, 192.168.0.0/16, 198.19.0.0/16)일 경우에는 설정할 필요 없음
+  extraMemberlistConfig:
+    bind_addr:
+      - ${MY_POD_IP}
+  commonConfig:
+    ring:
+      kvstore:
+        store: memberlist
+  # 데이터 복제 개수 ( 데이터 이중화 시 Pod 4, replication_factor: 3을 권장 )
+  # https://grafana.com/docs/loki/v3.3.x/configure/#ingester
+  # https://grafana.com/docs/loki/v3.3.x/get-started/components/
+    replication_factor: 1
+    # replication_factor: 3
+
+  storage:
+    # Loki requires a bucket for chunks and the ruler. GEL requires a third bucket for the admin API.
+    # Please provide these values if you are using object storage.
+    bucketNames:
+      chunks: herit-loki
+    #   ruler: FIXME
+    #   admin: FIXME
+    type: s3
+    s3:
+      # s3: null
+      endpoint: s3.amazonaws.com
+      region: ap-northeast-2
+      secretAccessKey: ""
+      accessKeyId: ""
+      # Loki가 AWS S3 같은 Object Storage에 접근할 때 어떤 방식으로 요청에 서명할지를 지정하는 설정(v4: 최신 방식, 대부분의 경우 기본값이자 표준 , v2: 구형 방식, 거의 안 씀 (일부 오래된 S3-compatible object storage에서만 필요)
+      signatureVersion: v4
+      # URL 구조를 어떻게 만들 건지 정해주는 설정
+      # AWS S3 표준사용 : false (또는 생략)
+      # MinIO / Ceph / 로컬 S3 호환 저장소 사용 : true (강제 필요!)
+      s3ForcePathStyle: false
+      # http: true (local MinIO) , https: false (s3)
+      insecure: false
+      http_config: {}
+      # -- Check https://grafana.com/docs/loki/latest/configure/#s3_storage_config for more info on how to provide a backoff_config
+      backoff_config: {}
+      disable_dualstack: false
+      secret:
+        name: aws-secret-manager
+        AWS_ACCESS_KEY_ID: accessKeyId
+        AWS_SECRET_ACCESS_KEY: secretAccessKey
+
+
+  # 테넌트(조직)별 로그 데이터 격리 기능
+  # https://grafana.com/docs/loki/v3.3.x/operations/authentication/#manage-authentication
+  # https://grafana.com/docs/loki/v3.3.x/operations/multi-tenancy/
+  auth_enabled: false
+  # true :  Request Header 세팅 필요 "X-Scope-OrgID: my-org"
+  # false : fake로 세팅됨
+
+  # 데이터 보존 주기 설정
+  # https://grafana.com/docs/loki/v3.3.x/operations/storage/retention/
+  compactor:
+    # 보존 주기 설정을 활성화 → 오래된 로그 자동 삭제 가능
+    retention_enabled: true
+    delete_request_store: s3
+
+    # 삭제 전 대기 시간 → compactor가 급하게 삭제하지 않게 안정성 확보
+    retention_delete_delay: 2h
+
+    # 병렬 삭제 스레드 수 → 너무 많으면 compactor 메모리 급증하니 20이면 안정적
+    retention_delete_worker_count: 20
+
+  limits_config:
+    retention_period: 3d
+
+  tracing:
+    enabled: true
+    otel:
+      endpoint: tempo.monitoring.svc.cluster.local:4317
+      insecure: true
+
+  # 쿼리 병렬처리 (TSDB에서는 16이 가장 안정적)
+  # https://grafana.com/docs/loki/latest/operations/storage/tsdb/
+  querier:
+    # Default is 4, if you have enough memory and CPU you can increase, reduce if OOMing
+    max_concurrent: 16
+
+  query_range:
+    results_cache:
+      cache:
+        enable_fifocache: true
+        fifocache:
+          size: 5000
+
+
+#gateway:
+#  ingress:
+#    enabled: true
+#    hosts:
+#      - host: FIXME
+#        paths:
+#          - path: /
+#            pathType: Prefix
+
+# 모드 설정 : SingleBinary(monolithic), SimpleScalable, Distributed(microservices)
+deploymentMode: SimpleScalable
+
+# Backend 컴포넌트 - Query Scheduler, Index Gateway, Compactor, Ruler
+backend:
+  tls:
+    enabled: false
+  annotations:
+    secret.reloader.stakater.com/reload: "aws-secret-manager"
+  # replicas: 3
+  replicas: 1
+  resources:
+    requests:
+      cpu: 500m
+      memory: 2Gi
+    limits:
+      cpu: 800m
+      memory: 4Gi
+  persistence:
+    enabled: true
+    volumeClaimsEnabled: true
+    size: 20Gi
+    storageClass: gp3
+    accessModes:
+      - ReadWriteOnce
+
+  # 컴포넌트간 Ring 구성을 위한 설정
+  extraEnv:
+    - name: MY_POD_IP
+      valueFrom:
+        fieldRef:
+          fieldPath: status.podIP
+  extraArgs:
+    - -config.expand-env=true
+  tolerations:
+    - key: "loki"
+      value: "true"
+      effect: "NoSchedule"
+  nodeSelector:
+    node-role: "loki"
+
+# Read 컴포넌트 - Query frontend, Querier
+read:
+  # replicas: 3
+  replicas: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 2Gi
+    limits:
+      cpu: 200m
+      memory: 4Gi
+  persistence:
+    volumeClaimsEnabled: false
+  # 컴포넌트간 Ring 구성을 위한 설정
+  extraEnv:
+    - name: MY_POD_IP
+      valueFrom:
+        fieldRef:
+          fieldPath: status.podIP
+  extraArgs:
+    - -config.expand-env=true
+  tolerations:
+    - key: "loki"
+      value: "true"
+      effect: "NoSchedule"
+  nodeSelector:
+    node-role: "loki"
+
+# Write 컴포넌트 - Ingester, Distributor
+write:
+  # replicas: 3
+  replicas: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 1Gi 
+    limits:
+      cpu: 200m
+      memory: 2Gi
+  persistence:
+    enabled: true
+    volumeClaimsEnabled: true
+    size: 20Gi
+    storageClass: gp3
+    accessModes:
+      - ReadWriteOnce
+  # 컴포넌트간 Ring 구성을 위한 설정
+  extraEnv:
+    - name: MY_POD_IP
+      valueFrom:
+        fieldRef:
+          fieldPath: status.podIP
+  extraArgs:
+    - -config.expand-env=true
+  nodeSelector:
+    node-role: "loki"
+  tolerations:
+    - key: "loki"
+      value: "true"
+      effect: "NoSchedule"
+
+resultsCache:
+  nodeSelector:
+    node-role: "loki"
+  tolerations:
+    - key: "loki"
+      value: "true"
+      effect: "NoSchedule"
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+
+
+gateway:
+  nodeSelector:
+    node-role: "loki" 
+  tolerations:
+    - key: "loki"
+      value: "true"
+      effect: "NoSchedule"
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 100m
+      memory: 256Mi
+  otlp:
+    enabled: true
+    receiver:
+      protocol: http
+
+chunksCache:
+  # memcached 기반 chunk 캐시 사용 여부
+  enabled: true
+
+  # 캐시에서 chunk 가져오거나 저장할 때 한 번에 처리할 개수
+  batchSize: 16
+
+  # 캐시 read/write 처리 병렬 스레드 수
+  parallelism: 20
+
+  # memcached 요청 타임아웃 → 응답 느릴 경우 빨리 실패 처리
+  timeout: 1000ms
+
+  # chunk가 캐시에 얼마나 오래 머무를지 설정 → 메모리 이득 및 성능 향상
+  defaultValidity: 10m
+
+  # memcached 인스턴스 수 (scale-out 시 2 이상으로 설정)
+  replicas: 1
+
+  # 전체 캐시로 사용할 메모리 총량 (MB 단위) 인스턴스 메모리의 50~75% 정도가 적당
+  allocatedMemory: 4096
+
+  # 캐시에 저장 가능한 최대 chunk 크기 (MB 단위) → 큰 로그도 캐싱 가능
+  maxItemMemory: 20
+
+  # 동시 접속 가능한 클라이언트 수 제한
+  connectionLimit: 32768
+
+  # writeback(디스크로 내리는 데이터)의 최대 크기
+  writebackSizeLimit: 4096MB
+
+  # writeback 처리 버퍼 사이즈 → 너무 작으면 적체됨
+  writebackBuffer: 500000
+
+  # writeback을 동시에 처리할 스레드 수
+  writebackParallelism: 2
+
+  nodeSelector:
+    node-role: "loki"
+  tolerations:
+    - key: "loki"
+      value: "true"
+      effect: "NoSchedule"
+  resources:
+    requests:
+      cpu: 100m
+      memory: 2Gi 
+    limits:
+      cpu: 100m
+      memory: 4Gi
+
+# Loki Helm Chart에 기본 포함된 헬스체크/상태 테스트용 파드
+# Loki에 로그를 주기적으로 전송하고다시 정상적으로 조회되는지 확인하는 역할 daemon-set
+lokiCanary:
+  tolerations:
+    - operator: Exists
+  resources:
+    requests:
+      memory: 32Mi
+      cpu: 30m
+    limits:
+      memory: 64Mi
+      cpu: 60m
+  replicas: 1
+
+
+service:
+  memberlist:
+    enabled: true
+    name: loki-memberlist
+
+ruler:
+  enabled: false
+
+# Enable minio for storage
+minio:
+  enabled: false
+
+# Zero out replica counts of other deployment modes
+singleBinary:
+  replicas: 0
+
+ingester:
+  replicas: 0
+querier:
+  replicas: 0
+queryFrontend:
+  replicas: 0
+queryScheduler:
+  replicas: 0
+distributor:
+  replicas: 0
+compactor:
+  replicas: 0
+indexGateway:
+  replicas: 0
+bloomCompactor:
+  replicas: 0
+bloomGateway:
+  replicas: 0
