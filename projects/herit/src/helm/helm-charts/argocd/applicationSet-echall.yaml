@@ -1,0 +1,44 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: applicationset-echall
+  namespace: argocd
+spec:
+  generators:
+    - git:
+        repoURL: 'https://git-codecommit.ap-northeast-2.amazonaws.com/v1/repos/helm-charts'
+        revision: master
+        directories:
+          - path: helm-charts/echall/*
+          - path: helm-charts/echall/echall-batch
+            exclude: true
+        requeueAfterSeconds: 30
+  template:
+    metadata:
+      name: '{{path.basename}}'
+      labels:
+        argocd.argoproj.io/instance: echall
+    spec:
+      project: herit
+      source:
+        repoURL: 'https://git-codecommit.ap-northeast-2.amazonaws.com/v1/repos/helm-charts'
+        targetRevision: master
+        path: '{{path}}'
+        helm:
+          valueFiles:
+            - values.yaml
+            - values-custom.yaml
+      destination:
+        server: 'https://kubernetes.default.svc'
+        namespace: echall
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - RespectSyncWave=true
+      ignoreDifferences:
+        - kind: Deployment
+          jsonPointers:
+            - .spec.template.metadata.annotations.rollme
+

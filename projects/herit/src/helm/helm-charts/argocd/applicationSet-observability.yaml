@@ -1,0 +1,38 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: applicationset-observability
+  namespace: argocd
+spec:
+  generators:
+    - git:
+        repoURL: 'https://git-codecommit.ap-northeast-2.amazonaws.com/v1/repos/helm-charts'
+        revision: master
+        directories:
+          - path: helm-charts/observability/*
+        requeueAfterSeconds: 30
+  template:
+    metadata:
+      name: '{{path.basename}}'
+    spec:
+      project: herit
+      source:
+        repoURL: 'https://git-codecommit.ap-northeast-2.amazonaws.com/v1/repos/helm-charts'
+        targetRevision: master
+        path: '{{path}}'
+        helm:
+          valueFiles:
+            - values.yaml
+            - values-custom.yaml
+      destination:
+        server: 'https://kubernetes.default.svc'
+        namespace: observability
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - RespectSyncWave=true
+          - CreateNamespace=true
+          - ServerSideApply=true
+
