@@ -11,7 +11,7 @@ serviceAccount:
   automount: true
   # Annotations to add to the service account
   annotations:
-    eks.amazonaws.com/role-arn: arn:aws:iam::<ACCCOUNT_ID>role/ExternalSecretsRoleRole 
+    eks.amazonaws.com/role-arn: arn:aws:iam::<ACCOUNT_ID>:role/ExternalSecretsRoleRole 
   # The name of the service account to use.
   # If not set and create is true, a name is generated using the fullname template
   name: ""
@@ -24,24 +24,15 @@ ClusterSecretStore:
   region: ap-northeast-2
 
 ExternalSecret:
-  create: false
-  name: aws-secret-manager
-  targetName: aws-secret-manager
+  create: true
+  name: gitlab-pat
+  namespace: jenkins
+  targetName: gitlab-pat
   refreshInterval: 30s
   secretKeyMappings:
-    - key: AWS_ACCESS_KEY_ID
-      secretName: awscli/credentials
-      property: AWS_ACCESS_KEY_ID
-    - key: AWS_SECRET_ACCESS_KEY
-      secretName: awscli/credentials
-      property: AWS_SECRET_ACCESS_KEY
-    - key: ECHALL_DB_PW
-      secretName: awscli/credentials
-      property: ECHALL_DB_PW
-    - key: PIGGYBANK2_DB_PW
-      secretName: awscli/credentials
-      property: PIGGYBANK2_DB_PW
-
+    - key: text
+      secretName: jenkins/gitlab
+      property: token
 
 clusterExternalSecret:
   create: true
