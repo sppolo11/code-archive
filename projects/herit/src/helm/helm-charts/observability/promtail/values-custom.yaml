@@ -1,0 +1,121 @@
+daemonset:
+  # -- Deploys Promtail as a DaemonSet
+  enabled: true
+  autoscaling:
+    # -- Creates a VerticalPodAutoscaler for the daemonset
+    enabled: false
+
+deployment:
+  # -- Deploys Promtail as a Deployment
+  enabled: false
+  replicaCount: 1
+  autoscaling:
+    # -- Creates a HorizontalPodAutoscaler for the deployment
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 80
+    targetMemoryUtilizationPercentage:
+    # behavior: {}
+
+  # -- Set deployment object update strategy
+  strategy:
+    type: RollingUpdate
+
+# -- Affinity configuration for pods
+affinity: 
+  nodeAffinity:
+   requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: node-role
+              operator: In
+              values:
+                - piggybank2
+                - echall
+
+# -- Tolerations for pods. By default, pods will be scheduled on master/control-plane nodes.
+tolerations: {}
+
+# Extra volumes to be added in addition to those specified under `defaultVolumes`.
+extraVolumes:
+  - name: logs
+    hostPath:
+      path: /logs
+      type: DirectoryOrCreate
+
+# Extra volume mounts together. Corresponds to `extraVolumes`.
+extraVolumeMounts:
+  - name: logs
+    mountPath: /logs
+    readOnly: true 
+
+config:
+  enabled: true
+  logLevel: info
+  logFormat: logfmt
+
+  clients:
+    #- url: http://loki-gateway.observability.svc.cluster.local/loki/api/v1/push
+    - url: http://loki-gateway/loki/api/v1/push
+      batchwait: 2s           
+      batchsize: 1048576      # 1MB
+  snippets:
+    scrapeConfigs: |
+      # See also https://github.com/grafana/loki/blob/master/production/ksonnet/promtail/scrape_config.libsonnet for reference
+      - job_name: omsLog
+        static_configs:
+          - targets: ["localhost"]
+            labels:
+              log_type: omsLog
+              __path__: /logs/omsLog/*/*/oms*.log
+        pipeline_stages:
+          - regex:
+              source: filename
+              expression: "/logs/omsLog/(?P<namespace>[^/]+)/(?P<service>[^/]+)/(?P<file_name>[^/]+)$"
+          - labels:
+              namespace: 
+              service:
+              file_name:
+      - job_name: std
+        static_configs:
+          - targets: ["localhost"]
+            labels:
+              log_type: std
+              __path__: /logs/std/*/*/std*.log
+        pipeline_stages:
+          - regex:
+              source: filename
+              expression: "/logs/std/(?P<namespace>[^/]+)/(?P<service>[^/]+)/(?P<file_name>[^/]+)$"
+          - labels:
+              namespace: 
+              service:
+              file_name:
+      - job_name: callLog
+        static_configs:
+          - targets: ["localhost"]
+            labels:
+              log_type: callLog
+              __path__: /logs/callLog/*/*/call*.log
+        pipeline_stages:
+          - regex:
+              source: filename
+              expression: "/logs/callLog/(?P<namespace>[^/]+)/(?P<service>[^/]+)/(?P<file_name>[^/]+)$"
+          - labels:
+              namespace:
+              service:
+              file_name:
+      - job_name: catalina
+        static_configs:
+          - targets: ["localhost"]
+            labels:
+              log_type: catalina
+              __path__: /logs/tomcat/*/*/catalina.*
+        pipeline_stages:
+          - regex:
+              source: filename
+              expression: "/logs/tomcat/(?P<namespace>[^/]+)/(?P<service>[^/]+)/(?P<file_name>[^/]+)$"
+          - labels:
+              namespace:
+              service:
+              file_name:
