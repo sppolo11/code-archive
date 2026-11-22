@@ -161,7 +161,7 @@ server:
       alb.ingress.kubernetes.io/backend-protocol: HTTPS
       alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
       alb.ingress.kubernetes.io/ssl-redirect: "443"
-      alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:ap-northeast-2:xxxxxxxxxxxx:certificate/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+      alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:ap-northeast-2:<Account_ID>:certificate/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
       alb.ingress.kubernetes.io/security-groups: "sg-xxxxxxxxxxxx, sg-xxxxxxxxxxxxxxxx"
       alb.ingress.kubernetes.io/load-balancer-name: "alb-private-web-eks"
       alb.ingress.kubernetes.io/group.name: "alb-private-web-eks"

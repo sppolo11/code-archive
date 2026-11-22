@@ -1,0 +1,72 @@
+# Default values for external-secrets.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+
+# This section builds out the service account more information can be found here: https://kubernetes.io/docs/concepts/security/service-accounts/
+serviceAccount:
+  # Specifies whether a service account should be created
+  create: true
+  # Automatically mount a ServiceAccount's API credentials?
+  automount: true
+  # Annotations to add to the service account
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::<ACCCOUNT_ID>role/ExternalSecretsRoleRole 
+  # The name of the service account to use.
+  # If not set and create is true, a name is generated using the fullname template
+  name: ""
+
+namespaceOverride: external-secrets
+
+ClusterSecretStore:
+  create: true
+  name: aws-secrets-manager
+  region: ap-northeast-2
+
+ExternalSecret:
+  create: false
+  name: aws-secret-manager
+  targetName: aws-secret-manager
+  refreshInterval: 30s
+  secretKeyMappings:
+    - key: AWS_ACCESS_KEY_ID
+      secretName: awscli/credentials
+      property: AWS_ACCESS_KEY_ID
+    - key: AWS_SECRET_ACCESS_KEY
+      secretName: awscli/credentials
+      property: AWS_SECRET_ACCESS_KEY
+    - key: ECHALL_DB_PW
+      secretName: awscli/credentials
+      property: ECHALL_DB_PW
+    - key: PIGGYBANK2_DB_PW
+      secretName: awscli/credentials
+      property: PIGGYBANK2_DB_PW
+
+
+clusterExternalSecret:
+  create: true
+  name: cluster-aws-secret-manager
+  externalSecretName: aws-secret-manager
+  refreshTime: 30s
+  refreshInterval: 30s
+  namespaceLabel:
+    key: access-aws-secret-manager
+    value: "true"
+  appLabel: aws-secret-manager
+  secretStoreName: aws-secrets-manager
+  targetSecretName: aws-secret-manager
+  awsAccessKeyId:
+    key: AWS_ACCESS_KEY_ID
+    remoteKey: awscli/credentials
+    property: AWS_ACCESS_KEY_ID
+  awsSecretAccessKey:
+    key: AWS_SECRET_ACCESS_KEY
+    remoteKey: awscli/credentials
+    property: AWS_SECRET_ACCESS_KEY
+
+
+webhook:
+  create: false
+
+certController:
+  create: false
