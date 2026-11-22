@@ -1,0 +1,49 @@
+autoDiscovery:
+  clusterName: k8s-master
+  namespace: kube-system
+
+awsRegion: "ap-northeast-2"
+cloudProvider: aws
+
+#envFromSecret: "aws-secret-manager"
+
+extraArgs:
+  logtostderr: true
+  stderrthreshold: info
+  v: 4
+  write-status-configmap: true
+  status-config-map-name: cluster-autoscaler-status
+  leader-elect: true
+  skip-nodes-with-local-storage: false
+  expander: least-waste
+  scale-down-enabled: true
+  balance-similar-node-groups: true
+  scale-down-utilization-threshold: 0.4
+  max-node-provision-time: 15m0s
+  scan-interval: 10s
+  scale-down-delay-after-delete: 1m 
+  scale-down-delay-after-failure: 3m
+  scale-down-unneeded-time: 10m
+  skip-nodes-with-system-pods: true
+
+rbac:
+  create: true
+  pspEnabled: false
+  clusterScoped: true
+  serviceAccount:
+    annotations: {}
+    create: false
+    name: "aws-cluster-autoscaler"
+    automountServiceAccountToken: true
+  additionalRules: []
+
+serviceMonitor:
+  enabled: true
+  interval: 10s
+  namespace: monitoring
+  selector:
+    release: prometheus-operator
+  path: /metrics
+  annotations: {}
+  relabelings: {}
+  metricRelabelings: {}
