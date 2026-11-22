@@ -1,0 +1,499 @@
+controller:
+  # -- Used for label app.kubernetes.io/component
+  componentName: "jenkins-controller"
+  image:
+    # -- Controller image registry
+    registry: "docker.io"
+    # -- Controller image repository
+    repository: "jenkins/jenkins"
+
+    # -- Controller image tag override; i.e., tag: "2.440.1-jdk21"
+    tag:
+
+    # -- Controller image tag label
+    tagLabel: jdk21
+    # -- Controller image pull policy
+    pullPolicy: "Always"
+  # -- Controller image pull secret
+  imagePullSecretName:
+
+  # When enabling LDAP or another non-Jenkins identity source, the built-in admin account will no longer exist.
+  # If you disable the non-Jenkins identity store and instead use the Jenkins internal one,
+  # you should revert controller.admin.username to your preferred admin user:
+  admin:
+    # -- Admin username created as a secret if `controller.admin.createSecret` is true
+    username: ""
+    # -- Admin password created as a secret if `controller.admin.createSecret` is true
+    # @default -- <random password>
+    password:
+
+    # -- The key in the existing admin secret containing the username
+    userKey: jenkins-admin-user
+    # -- The key in the existing admin secret containing the password
+    passwordKey: jenkins-admin-password
+
+    # The default configuration uses this secret to configure an admin user
+    # If you don't need that user or use a different security realm, then you can disable it
+    # -- Create secret for admin user
+    createSecret: true
+
+    # -- The name of an existing secret containing the admin credentials
+    existingSecret: "jenkins-admin-secret"
+
+  # -- Resource allocation (Requests and Limits)
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "1Gi"
+    limits:
+      cpu: "1000m"
+      memory: "2Gi"
+    
+  # Share process namespace to allow sidecar containers to interact with processes in other containers in the same pod
+  shareProcessNamespace: true
+
+  # Set min/max heap here if needed with "-Xms512m -Xmx512m"
+  # -- Append to `JAVA_OPTS` env var
+  javaOpts: "-Xmx1024m -Duser.timezone=Asia/Seoul"
+  # -- Append to `JENKINS_OPTS` env var
+  jenkinsOpts:
+
+  # Plugins will be installed during Jenkins controller start
+  # -- List of Jenkins plugins to install. If you don't want to install plugins, set it to `false`
+  installPlugins:
+    - kubernetes:4398.vb_b_33d9e7fe23
+    - kubernetes-credentials-provider:1.299.v610fa_e76761a_
+    - workflow-aggregator:608.v67378e9d3db_1
+    - workflow-job:1549.vc8d7f497b_22f
+    - git:5.8.1
+    - configuration-as-code:2006.v001a_2ca_6b_574
+    - credentials:1453.v9b_a_29777a_b_fd
+    - aws-credentials:254.v978a_5e206a_d7
+    - aws-java-sdk:1.12.780-480.v4a_0819121a_9e
+    - generic-webhook-trigger:2.4.1
+    - pipeline-utility-steps:2.20.0
+    - pipeline-stage-view:2.38
+    - gitlab-plugin:1.9.9
+    - gitlab-api:5.8.1-106.vef1de800710e
+    - ssh-credentials:361.vb_f6760818e8c
+    - uno-choice:2.8.8
+    - plain-credentials
+    - slack
+    - view-job-filters
+#    - docker-workflow:621.va_73f881d9232
+
+  # -- Set to true to download the latest version of any plugin that is requested to have the latest version
+  installLatestSpecifiedPlugins: true
+
+
+  # -- Name of default cloud configuration.
+  cloudName: "kubernetes"
+
+  # Below is the implementation of Jenkins Configuration as Code. Add a key under configScripts for each configuration area,
+  # where each corresponds to a plugin or section of the UI. Each key (prior to | character) is just a label, and can be any value.
+  # Keys are only used to give the section a meaningful name. The only restriction is they may only contain RFC 1123 \ DNS label
+  # characters: lowercase letters, numbers, and hyphens. The keys become the name of a configuration yaml file on the controller in
+  # /var/jenkins_home/casc_configs (by default) and will be processed by the Configuration as Code Plugin. The lines after each |
+  # become the content of the configuration yaml file. The first line after this is a JCasC root element, e.g., jenkins, credentials,
+  # etc. Best reference is https://<jenkins_url>/configuration-as-code/reference. The example below creates a welcome message:
+  JCasC:
+    # -- Enables default Jenkins configuration via configuration as code plugin
+    defaultConfig: false
+
+    # If true, the init container deletes all the plugin config files and Jenkins Config as Code overwrites any existing configuration
+    # -- Whether Jenkins Config as Code should overwrite any existing configuration
+    overwriteConfiguration: true
+    # -- Remote URLs for configuration files.
+    configUrls: []
+    # - https://acme.org/jenkins.yaml
+    # -- List of Jenkins Config as Code scripts
+    # jenkinsUrl: "http://jenkins.jenkins.svc.cluster.local:8080"
+    configScripts:
+      kubernetes-agent: |
+        jenkins:
+          authorizationStrategy:
+            loggedInUsersCanDoAnything:
+              allowAnonymousRead: false
+          disableRememberMe: false
+          mode: NORMAL
+          numExecutors: 0
+          labelString: ""
+          projectNamingStrategy: "standard"
+          markupFormatter:
+            plainText
+          clouds:
+            - kubernetes:
+                name: "kubernetes"
+                serverUrl: "https://kubernetes.default" 
+                namespace: "jenkins"
+                jenkinsUrl: "http://jenkins.jenkins.svc.cluster.local:8080"
+                jenkinsTunnel: "jenkins-agent.jenkins.svc.cluster.local:50000"
+                connectTimeout: "5"
+                readTimeout: "15"
+                containerCapStr: "10"
+                maxRequestsPerHostStr: "32"
+                waitForPodSec: "600"
+                retentionTimeout: "5"
+                defaultsProviderTemplate: ""
+                skipTlsVerify: false
+                usageRestricted: false
+                restrictedPssSecurityContext: false
+                credentialsId: ""
+                podLabels:
+                - key: "jenkins/release-name-jenkins-agent"
+                  value: "true"
+                templates:
+                  - name: jdk8
+                    label: jdk8
+                    namespace: jenkins
+                    serviceAccount: jenkins-irsa
+                    imagePullSecrets:
+                      - name: ecr-secret
+                    yamlMergeStrategy: override
+                    yaml: |
+                      apiVersion: v1
+                      kind: Pod
+                      metadata:
+                        labels:
+                          jenkins/label: jdk8
+                      spec:
+                        serviceAccountName: jenkins-irsa
+                        nodeSelector:
+                          node-role: "jenkins"
+                        tolerations:
+                          - key: "jenkins"
+                            operator: "Equal"
+                            value: "true"
+                            effect: "NoSchedule"
+                        containers:
+                          - name: jdk8
+                            image: 560767329952.dkr.ecr.ap-northeast-2.amazonaws.com/jenkins:jdk8
+                            imagePullPolicy: Always
+                            command:
+                              - /bin/bash
+                              - -c
+                              - cat
+                            tty: true
+                            volumeMounts:
+                              - name: docker-sock
+                                mountPath: /var/run/docker.sock
+                        volumes:
+                          - name: docker-sock
+                            hostPath:
+                              path: /var/run/docker.sock
+                              type: Socket
+                  - name: jdk17
+                    label: jdk17
+                    namespace: jenkins
+                    serviceAccount: jenkins-irsa
+                    imagePullSecrets:
+                      - name: ecr-secret
+                    yamlMergeStrategy: override
+                    yaml: |
+                      apiVersion: v1
+                      kind: Pod
+                      metadata:
+                        labels:
+                          jenkins/label: jdk17
+                      spec:
+                        serviceAccountName: jenkins-irsa
+                        nodeSelector:
+                          node-role: "jenkins"
+                        tolerations:
+                          - key: "jenkins"
+                            operator: "Equal"
+                            value: "true"
+                            effect: "NoSchedule"
+                        containers:
+                          - name: jdk17
+                            image: 560767329952.dkr.ecr.ap-northeast-2.amazonaws.com/jenkins:jdk17
+                            imagePullPolicy: Always
+                            command:
+                              - /bin/bash
+                              - -c
+                              - cat
+                            tty: true
+                            volumeMounts:
+                              - name: docker-sock
+                                mountPath: /var/run/docker.sock
+                        volumes:
+                          - name: docker-sock
+                            hostPath:
+                              path: /var/run/docker.sock
+                              type: Socket
+          slaveAgentPort: 50000
+          crumbIssuer:
+            standard:
+              excludeClientIPFromCrumb: true
+          views:
+            - all:
+                name: "all"
+            - list:
+                name: "echall_dev"
+                filterQueue: false
+                filterExecutors: false
+                jobNames:
+                  - "ami-data_dev"
+                  - "ami-service_dev"
+                  - "echall-stat_dev"
+                  - "herit-crawler_dev"
+                  - "smdr-stat_dev"
+                  - "sms-service_dev"
+                columns:
+                  - "status"
+                  - "weather"
+                  - "jobName"
+                  - "lastSuccess"
+                  - "lastFailure"
+            - list:
+                name: "echall_prod"
+                filterQueue: false
+                filterExecutors: false
+                jobNames:
+                  - "ami-data_prod"
+                  - "ami-service_prod"
+                  - "echall-stat_prod"
+                  - "herit-crawler_prod"
+                  - "smdr-stat_prod"
+                  - "sms-service_prod"
+                columns:
+                  - "status"
+                  - "weather"
+                  - "jobName"
+                  - "lastSuccess"
+                  - "lastFailure"
+        security:
+          apiToken:
+            creationOfLegacyTokenEnabled: false
+            tokenGenerationOnCreationEnabled: false
+            usageStatisticsEnabled: true
+        unclassified:
+          location:
+            url: http://jenkins.herit.net
+          slackNotifier:
+            teamDomain: "herit2024"
+            tokenCredentialId: "slack-token"
+            botUser: false
+            room: "#noti-aws-codepipeline"
+ 
+
+  sidecars:
+    configAutoReload:
+      # If enabled: true, Jenkins Configuration as Code will be reloaded on-the-fly without a reboot.
+      # If false or not-specified, JCasC changes will cause a reboot and will only be applied at the subsequent start-up.
+      # Auto-reload uses the http://<jenkins_url>/reload-configuration-as-code endpoint to reapply config when changes to
+      # the configScripts are detected.
+      # -- Enable Jenkins Config as Code auto-reload
+      enabled: true
+      image:
+        # -- Registry for the image that triggers the reload
+        registry: docker.io
+        # -- Repository of the image that triggers the reload
+        repository: kiwigrid/k8s-sidecar
+        # -- Tag for the image that triggers the reload
+        tag: 1.30.7
+      imagePullPolicy: IfNotPresent
+      resources:
+        {}
+        #   limits:
+        #     cpu: 100m
+        #     memory: 100Mi
+        #   requests:
+        #     cpu: 50m
+        #     memory: 50Mi
+
+  # ref: https://kubernetes.io/docs/concepts/configuration/assign-pod-node/#nodeselector
+  # -- Node labels for pod assignment
+  nodeSelector:
+    node-role: "jenkins"
+  # ref: https://kubernetes.io/docs/concepts/configuration/assign-pod-node/#taints-and-tolerations-beta-feature
+  # -- Toleration labels for pod assignment
+  tolerations:
+    - key: "jenkins"
+      value: "true"
+      effect: "NoSchedule" 
+  # -- Annotations for controller pod
+  podAnnotations: 
+    secret.reloader.stakater.com/reload: "gitlab-pat,gitlab-basic"
+  # -- Annotations for controller StatefulSet
+  statefulSetAnnotations:
+    secret.reloader.stakater.com/reload: "gitlab-pat,gitlab-basic" 
+
+
+  ingress:
+    # -- Enables ingress
+    enabled: true
+
+    # Override for the default paths that map requests to the backend
+    # -- Override for the default Ingress paths
+    paths: 
+    # - backend:
+    #     serviceName: ssl-redirect
+    #     servicePort: use-annotation
+    # - backend:
+    #     serviceName: >-
+    #       {{ template "jenkins.fullname" . }}
+    #     # Don't use string here, use only integer value!
+    #     servicePort: 8080
+
+    # For Kubernetes v1.14+, use 'networking.k8s.io/v1beta1'
+    # For Kubernetes v1.19+, use 'networking.k8s.io/v1'
+    # -- Ingress API version
+    apiVersion: "extensions/v1beta1"
+    # -- Ingress labels
+    labels: {}
+    # -- Ingress annotations
+    annotations:
+      alb.ingress.kubernetes.io/backend-protocol: "HTTP"
+      alb.ingress.kubernetes.io/healthcheck-protocol: "HTTP"
+      alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:ap-northeast-2:560767329952:certificate/6fb93cff-0d83-4ca2-af74-3e2f029166f7"
+      #alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:ap-northeast-2:560767329952:certificate/d94ca521-0492-4024-b64c-26167c2a73fb"
+      alb.ingress.kubernetes.io/group.name: "alb-public-web-eks"
+      alb.ingress.kubernetes.io/group.order: "99"
+      alb.ingress.kubernetes.io/healthcheck-path: "/login"
+      alb.ingress.kubernetes.io/listen-ports: "[{\"HTTPS\":443}]"
+      alb.ingress.kubernetes.io/load-balancer-name: "alb-public-web-eks"
+      alb.ingress.kubernetes.io/scheme: "internet-facing"
+      alb.ingress.kubernetes.io/security-groups: "sg-0dbda9776136bc945, sg-0ff5281cffe89653c"
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/subnets: "subnet-0fb0554988cb3dff2, subnet-07cac79bf7c8cc4f1"
+      alb.ingress.kubernetes.io/target-type: "ip"
+      kubernetes.io/ingress.class: "alb"
+      # kubernetes.io/ingress.class: nginx
+      # kubernetes.io/tls-acme: "true"
+    # For Kubernetes >= 1.18 you should specify the ingress-controller via the field ingressClassName
+    # See https://kubernetes.io/blog/2020/04/02/improvements-to-the-ingress-api-in-kubernetes-1.18/#specifying-the-class-of-an-ingress
+    ingressClassName: alb
+
+    # Set this path to jenkinsUriPrefix above or use annotations to rewrite path
+    # -- Ingress path
+    path: /
+    pathType: Prefix
+    # configures the hostname e.g. jenkins.example.com
+    # -- Ingress hostname
+    hostName: jenkins.herit.net
+    # -- Hostname to serve assets from
+    resourceRootUrl:
+    # -- Ingress TLS configuration
+    tls: []
+    # - secretName: jenkins.cluster.local
+    #   hosts:
+    #     - jenkins.cluster.local
+
+  # often you want to have your controller all locked down and private,
+  # but you still want to get webhooks from your SCM
+  # A secondary ingress will let you expose different urls
+  # with a different configuration
+  secondaryingress:
+    enabled: true
+    # paths you want forwarded to the backend
+    # ex /github-webhook
+    paths:
+      - /
+    pathType: Prefix
+    # For Kubernetes v1.14+, use 'networking.k8s.io/v1beta1'
+    # For Kubernetes v1.19+, use 'networking.k8s.io/v1'
+    apiVersion: "extensions/v1beta1"
+    labels: {}
+    annotations: 
+    # kubernetes.io/ingress.class: nginx
+    # kubernetes.io/tls-acme: "true"
+    # For Kubernetes >= 1.18 you should specify the ingress-controller via the field ingressClassName
+    # See https://kubernetes.io/blog/2020/04/02/improvements-to-the-ingress-api-in-kubernetes-1.18/#specifying-the-class-of-an-ingress
+    # ingressClassName: nginx
+    # configures the hostname e.g., jenkins-external.example.com
+      kubernetes.io/ingress.class: alb
+      alb.ingress.kubernetes.io/scheme: internet-facing                                          # Public
+      alb.ingress.kubernetes.io/subnets: "subnet-0fb0554988cb3dff2, subnet-07cac79bf7c8cc4f1"
+      alb.ingress.kubernetes.io/backend-protocol: HTTPS
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80}]'
+      alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:ap-northeast-2:560767329952:certificate/6fb93cff-0d83-4ca2-af74-3e2f029166f7"
+      #alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:ap-northeast-2:560767329952:certificate/d94ca521-0492-4024-b64c-26167c2a73fb"
+      alb.ingress.kubernetes.io/security-groups: "sg-0dbda9776136bc945, sg-0ff5281cffe89653c"
+      #alb.ingress.kubernetes.io/security-groups: sg-06c60d5ea64395096,sg-0dbda9776136bc945
+      alb.ingress.kubernetes.io/load-balancer-name: "alb-public-web-eks"
+      alb.ingress.kubernetes.io/group.name: "alb-public-web-eks"
+      alb.ingress.kubernetes.io/group.order: "98"
+      alb.ingress.kubernetes.io/target-type: ip
+      alb.ingress.kubernetes.io/actions.redirect-to-jenkins: >
+        {
+          "Type": "redirect",
+          "RedirectConfig": {
+            "Protocol": "HTTPS",
+            "Port": "443",
+            "Host": "jenkins.herit.net",
+            "Path": "/",
+            "Query": "#{query}",
+            "StatusCode": "HTTP_302"
+            }
+        }
+
+    hostName: jenkins.herit.net
+    tls:
+    # - secretName: jenkins-external.example.com
+    #   hosts:
+    #     - jenkins-external.example.com
+
+agent:
+  # -- Enable Kubernetes plugin jnlp-agent podTemplate
+  enabled: false
+  # -- The name of the pod template to use for providing default values
+  # https://github.com/jenkinsci/kubernetes-plugin/tree/master/src/main/java/org/csanchez/jenkins/plugins/kubernetes/volumes
+  # -- Additional volumes
+  volumes:
+  - type: HostPath
+    hostPath: /var/run/docker.sock
+    mountPath: /var/run/docker.sock
+
+persistence:
+  # -- Enable the use of a Jenkins PVC
+  enabled: true
+
+  # A manually managed Persistent Volume and Claim
+  # Requires persistence.enabled: true
+  # If defined, PVC must be created manually before volume will be bound
+  # -- Provide the name of a PVC
+  existingClaim: "jenkins-pvc"
+
+  # jenkins data Persistent Volume Storage Class
+  # If defined, storageClassName: <storageClass>
+  # If set to "-", storageClassName: "", which disables dynamic provisioning
+  # If undefined (the default) or set to null, no storageClassName spec is
+  #   set, choosing the default provisioner (gp2 on AWS, standard on GKE, AWS & OpenStack)
+  # -- Storage class for the PVC
+  storageClass:
+  # -- Annotations for the PVC
+  annotations: {}
+  # -- Labels for the PVC
+  labels: {}
+  # -- The PVC access mode
+  accessMode: "ReadWriteOnce"
+  # -- The size of the PVC
+  size: "20Gi"
+
+
+## Install Default RBAC roles and bindings
+rbac:
+  # -- Whether RBAC resources are created
+  create: true
+  # -- Whether the Jenkins service account should be able to read Kubernetes secrets
+  readSecrets: true
+  # -- Whether the Jenkins service account should be able to use the OpenShift "nonroot" Security Context Constraints
+  useOpenShiftNonRootSCC: false
+
+serviceAccount:
+  # -- Configures if a ServiceAccount with this name should be created
+  create: true
+
+  # The name of the ServiceAccount is autogenerated by default
+  #  -- The name of the ServiceAccount to be used by access-controlled resources
+  name: jenkins
+  # -- Configures annotations for the ServiceAccount
+  annotations: {}
+  # -- Configures extra labels for the ServiceAccount
+  extraLabels: {}
+  # -- Controller ServiceAccount image pull secret
+  imagePullSecretName:
+  # -- Auto-mount ServiceAccount token
+  automountServiceAccountToken: true
+

@@ -1,0 +1,17 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {
+        "Federated": "arn:aws:iam::560767329952:oidc-provider/oidc.eks.ap-northeast-2.amazonaws.com/id/1F6A218B971300EAA60C1421F3EAECDD"
+      },
+      "Action": "sts:AssumeRoleWithWebIdentity",
+      "Condition": {
+        "StringEquals": {
+          "oidc.eks.ap-northeast-2.amazonaws.com/id/1F6A218B971300EAA60C1421F3EAECDD:sub": "system:serviceaccount:jenkins:jenkins-irsa"
+        }
+      }
+    }
+  ]
+}
