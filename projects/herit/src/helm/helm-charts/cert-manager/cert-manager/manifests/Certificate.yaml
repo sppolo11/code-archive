@@ -1,0 +1,15 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: aws-load-balancer-serving-cert
+  namespace: kube-system
+spec:
+  secretName: aws-load-balancer-tls
+  duration: 2160h
+  renewBefore: 360h
+  dnsNames:
+    - aws-load-balancer-webhook-service.kube-system.svc
+  issuerRef:
+    name: cert-manager-ca 
+    kind: ClusterIssuer
+
