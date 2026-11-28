@@ -8,5 +8,5 @@ data:
     - groups:
       - system:bootstrappers
       - system:nodes
-      rolearn: arn:aws:iam::560767329952:role/EC2-WorkerNode-Role
+      rolearn: arn:aws:iam::<AWS ACCOUNT ID>:role/EC2-WorkerNode-Role
       username: system:node:{{EC2PrivateDNSName}}
