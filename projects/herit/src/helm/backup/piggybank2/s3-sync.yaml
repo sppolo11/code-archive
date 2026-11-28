@@ -1,0 +1,78 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: piggybank2-logfile-s3-sync
+  namespace: piggybank2
+spec:
+  schedule: "30 * * * *"  # 매 정시마다 실행 (필요에 맞게 수정!)
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          initContainers:
+          - name: init-permission
+            image: busybox
+            command: ["sh", "-c"]
+            args:
+              - |
+                echo "📦 [Init] Setting /logs permissions..."
+                mkdir -p /logs
+                chown -R 1010:1010 /logs
+                #chmod -R 755 /logs
+            volumeMounts:
+              - name: logs
+                mountPath: /logs
+          serviceAccountName: piggybank2-irsa-sa
+          containers:
+          - name: s3-sync
+            image: amazon/aws-cli
+            command: ["/bin/sh", "-c"]
+            args:
+              - |
+                export HOME=/tmp
+                export AWS_REGION=ap-northeast-2
+                export AWS_DEFAULT_REGION=ap-northeast-2
+                TARGET_TIME=$(date -d '1 hour ago' +%Y/%m/%d)
+                echo "🚀 [S3 SYNC START] $(date)"
+                for dir in /logs/omsLog/${ns}/*/${TARGET_TIME}; do
+                if [ -d "$dir" ]; then
+                aws s3 sync "$dir" s3://${s3_bucket}/logs/omsLog/${ns}/$(basename $(dirname $(dirname $(dirname "$dir"))))/${TARGET_TIME}/
+                fi
+                done
+                for dir in /logs/callLog/${ns}/*/${TARGET_TIME}; do
+                if [ -d "$dir" ]; then
+                aws s3 sync "$dir" s3://${s3_bucket}/logs/callLog/${ns}/$(basename $(dirname $(dirname $(dirname "$dir"))))/${TARGET_TIME}/
+                fi
+                done
+                for dir in /logs/std/${ns}/*/${TARGET_TIME}; do
+                if [ -d "$dir" ]; then
+                aws s3 sync "$dir" s3://${s3_bucket}/logs/std/${ns}/$(basename $(dirname $(dirname $(dirname "$dir"))))/${TARGET_TIME}/
+                fi
+                done
+                #                aws s3 sync /logs/omsLog/${ns}/ s3://${s3_bucket}/logs/omsLog/${ns}/  
+                #                aws s3 sync /logs/callLog/${ns}/ s3://${s3_bucket}/logs/callLog/${ns}/
+                #                aws s3 sync /logs/std/${ns}/ s3://${s3_bucket}/logs/std/${ns}/
+                echo "✅ [S3 SYNC COMPLETE] $(date)"
+            env:
+              - name: s3_bucket
+                value: "herit-test-bucket"
+              - name: service
+                value: "piggybank2-service"
+              - name: ns
+                value: "piggybank2"
+              - name: TZ
+                value: "Asia/Seoul"
+            securityContext:
+              runAsUser: 0
+              runAsGroup: 0
+              #              runAsUser: 1010  # 퍼미션 맞춰서 일반 사용자로 실행!
+              #              runAsGroup: 1010
+            volumeMounts:
+              - name: logs
+                mountPath: /logs
+          restartPolicy: OnFailure
+          volumes:
+            - name: logs
+              persistentVolumeClaim:
+                claimName: piggybank2-service-logs-pvc
+

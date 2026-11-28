@@ -1,0 +1,57 @@
+FROM eclipse-temurin:8-jdk-noble
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+ENV LANG=en_US.utf8
+ENV LANGUAGE=en_US:en
+ENV LC_ALL=en_US.UTF-8
+ENV TZ=Asia/Seoul
+
+ARG USER=hura
+ARG USER_ID=1010
+ARG GROUP=hura
+ARG GROUP_ID=1010
+
+# Install utilities
+RUN set -ex \
+    && apt-get update -y \
+    && apt-get install -y -qq curl apt-transport-https ca-certificates sudo gnupg locales tzdata unzip procps vim apt-utils gzip wget curl \
+    && apt-get install -y  software-properties-common -y -qq --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* 
+	
+# Configure Timezone
+RUN set -ex \
+    && locale-gen en_US.UTF-8 \
+    && ln -sf /usr/share/zoneinfo/Asia/Seoul /etc/localtime \
+    && echo "Asia/Seoul" > /etc/timezone \
+    && dpkg-reconfigure -f noninteractive tzdata 
+
+# Install AWS CLI v2
+# https://docs.aws.amazon.com/cli/latest/userguide/install-cliv2-linux.html
+RUN set -ex \
+    && curl https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o /tmp/awscliv2.zip \
+    && unzip -q /tmp/awscliv2.zip -d /opt/awscli \
+    && /opt/awscli/aws/install --update -i /usr/local/aws-cli -b /usr/local/bin \
+    && rm -rf /opt/awscli /tmp/* \
+    && aws --version
+
+# USER / GROUP ADD
+RUN set -ex \
+    && groupadd -g ${GROUP_ID} ${GROUP} \
+    && useradd -u ${USER_ID} -g ${GROUP} -m -s /usr/sbin/nologin ${USER} \
+    #&& useradd -u ${USER_ID} -g ${GROUP} -m -s /bin/bash ${USER} \ &&
+    && usermod -aG sudo ${USER} \
+    && echo '%sudo   ALL=(ALL:ALL) NOPASSWD:ALL' >> /etc/sudoers \
+    && echo 'export p_name=${pod_name: -5}' >> /home/hura/.bashrc \
+    && chown -R ${USER}:${USER} /home/${USER}
+  
+# Install Tomcat
+#ARG TOMCAT_VERSION=8.5.24
+#RUN set -ex \
+#    && curl -fSL https://archive.apache.org/dist/tomcat/tomcat-8/v${TOMCAT_VERSION}/bin/apache-tomcat-${TOMCAT_VERSION}.tar.gz | tar xz -C /usr/local/ \
+#    && mv /usr/local/apache-tomcat-${TOMCAT_VERSION} /usr/local/tomcat
+
+ENV JAVA_HOME=/opt/java/openjdk
+
+CMD ["tail", "-f", "/dev/null"]
+

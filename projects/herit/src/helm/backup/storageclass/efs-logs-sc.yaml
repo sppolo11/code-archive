@@ -1,0 +1,16 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: efs-logs-sc
+provisioner: efs.csi.aws.com
+#parameters:     # parameters 추가 - dynamic
+#  provisioningMode: efs-ap
+#  fileSystemId: fs-07996590ab72fb7f8
+#  directoryPerms: "0775"
+#  uid: "1010"
+#  gid: "1010"
+#  basePath: /logs
+reclaimPolicy: Retain
+#volumeBindingMode: WaitForFirstConsumer
+volumeBindingMode: Immediate
+allowVolumeExpansion: true

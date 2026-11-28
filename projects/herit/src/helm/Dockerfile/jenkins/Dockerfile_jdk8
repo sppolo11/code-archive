@@ -1,0 +1,174 @@
+# Copyright 2020-2022 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+#
+# Licensed under the Amazon Software License (the "License"). You may not use this file except in compliance with the License.
+# A copy of the License is located at
+#
+#    http://aws.amazon.com/asl/
+#
+# or in the "license" file accompanying this file.
+# This file is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, express or implied.
+# See the License for the specific language governing permissions and limitations under the License.
+FROM public.ecr.aws/ubuntu/ubuntu:22.04
+
+ENV LANG=en_US.utf8
+ENV LANGUAGE=en_US:en
+ENV LC_ALL=en_US.UTF-8
+ENV TZ=Asia/Seoul
+
+ARG DEBIAN_FRONTEND="noninteractive"
+
+# Install utilities
+RUN set -ex \
+    && apt-get update \
+    && apt-get install -y -qq apt-transport-https ca-certificates sudo gnupg locales tzdata unzip procps vim apt-utils gzip wget curl git jq \
+    && apt-get install -y  software-properties-common -y -qq --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
+# Configure Timezone
+RUN set -ex \ 
+    && locale-gen en_US.UTF-8 \
+    && ln -sf /usr/share/zoneinfo/Asia/Seoul /etc/localtime \
+    && echo "Asia/Seoul" > /etc/timezone \
+    && dpkg-reconfigure -f noninteractive tzdata 
+
+# Install AWS CLI v2
+# https://docs.aws.amazon.com/cli/latest/userguide/install-cliv2-linux.html
+RUN curl https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o /tmp/awscliv2.zip \
+    && unzip -q /tmp/awscliv2.zip -d /opt/awscli \
+    && /opt/awscli/aws/install --update -i /usr/local/aws-cli -b /usr/local/bin \
+    && rm -rf /opt/awscli /tmp/* \
+    && aws --version
+
+# Install amazon-ecr-credential-helper
+# To configure: https://github.com/awslabs/amazon-ecr-credential-helper?tab=readme-ov-file#configuration
+# ecr-login is not configured because it conflicts with docker login commands https://github.com/awslabs/amazon-ecr-credential-helper/issues/102
+RUN set -ex \
+    && apt-get update \
+    && apt-get install -y -qq amazon-ecr-credential-helper \
+    && docker-credential-ecr-login -v
+
+#****************        DOCKER    *********************************************
+ARG DOCKER_BUCKET="download.docker.com"
+ARG DOCKER_CHANNEL="stable"
+ARG DIND_COMMIT="3b5fac462d21ca164b3778647420016315289034"
+ARG DOCKER_COMPOSE_VERSION="2.37.1"
+ARG DOCKER_BUILDX_VERSION="0.24.0"
+ARG SRC_DIR="/usr/src"
+
+ARG DOCKER_SHA256="4f798b3ee1e0140eab5bf30b0edc4e84f4cdb53255a429dc3bbae9524845d640"
+ARG DOCKER_VERSION="27.5.1"
+
+# Install Docker
+RUN set -ex \
+    && curl -fSL "https://${DOCKER_BUCKET}/linux/static/${DOCKER_CHANNEL}/x86_64/docker-${DOCKER_VERSION}.tgz" -o docker.tgz \
+    && echo "${DOCKER_SHA256} *docker.tgz" | sha256sum -c - \
+    && tar --extract --file docker.tgz --strip-components 1  --directory /usr/local/bin/ \
+    && rm docker.tgz \
+    && docker -v \
+    # Check runc version
+    && runc -v \
+    # set up subuid/subgid so that "--userns-remap=default" works out-of-the-box
+    && addgroup dockremap \
+    && useradd -g dockremap dockremap \
+    && echo 'dockremap:165536:65536' >> /etc/subuid \
+    && echo 'dockremap:165536:65536' >> /etc/subgid \
+    && wget -q "https://raw.githubusercontent.com/docker/docker/${DIND_COMMIT}/hack/dind" -O /usr/local/bin/dind \
+    # Install docker compose as docker plugin and maintain docker-compose usage
+    && mkdir -p /usr/local/lib/docker/cli-plugins \
+    && curl -L https://github.com/docker/compose/releases/download/v${DOCKER_COMPOSE_VERSION}/docker-compose-Linux-x86_64 -o /usr/local/lib/docker/cli-plugins/docker-compose \
+    && chmod +x /usr/local/bin/dind /usr/local/lib/docker/cli-plugins/docker-compose \
+    && ln -s /usr/local/lib/docker/cli-plugins/docker-compose /usr/local/bin/docker-compose \
+    # Ensure docker-compose and docker compose work
+    && docker-compose version \
+    && docker compose version \
+    # Add docker buildx tool
+    && curl -L https://github.com/docker/buildx/releases/download/v${DOCKER_BUILDX_VERSION}/buildx-v${DOCKER_BUILDX_VERSION}.linux-amd64 -o /usr/local/lib/docker/cli-plugins/docker-buildx \
+    && chmod +x /usr/local/lib/docker/cli-plugins/docker-buildx \
+    && ln -s /usr/local/lib/docker/cli-plugins/docker-buildx /usr/local/bin/docker-buildx \
+    # Ensure docker-buildx works
+    && docker-buildx version \
+    && docker buildx version
+
+VOLUME /var/lib/docker
+#*********************** END  DOCKER  ****************************
+
+#****************      JAVA     ****************************************************
+ENV JAVA_21_HOME="/usr/lib/jvm/java-21-amazon-corretto" \
+    JAVA_17_HOME="/usr/lib/jvm/java-17-amazon-corretto" \
+    JAVA_11_HOME="/usr/lib/jvm/java-11-amazon-corretto" \
+    JAVA_8_HOME="/usr/lib/jvm/java-1.8.0-amazon-corretto" 
+
+ENV JAVA_HOME="$JAVA_8_HOME"
+
+#ENV PATH="${PATH}:/opt/tools"
+
+RUN set -ex \
+    && apt-get update \
+    && apt-get install -y -qq software-properties-common apt-utils \
+    && wget -O - https://apt.corretto.aws/corretto.key | sudo gpg --dearmor -o /usr/share/keyrings/corretto-keyring.gpg \
+    && echo "deb [signed-by=/usr/share/keyrings/corretto-keyring.gpg] https://apt.corretto.aws stable main" | sudo tee /etc/apt/sources.list.d/corretto.list \
+    && apt-get update \
+    # && apt-get install -y -qq java-21-amazon-corretto-jdk \
+    # && apt-get install -y -qq java-17-amazon-corretto-jdk \
+    && apt-get install -y -qq java-11-amazon-corretto-jdk \
+    && apt-get install -y -qq java-1.8.0-amazon-corretto-jdk \
+    && apt-get install -y -qq --no-install-recommends ca-certificates-java \
+    # Ensure Java cacerts symlink points to valid location
+    && update-ca-certificates -f
+ 
+#    && for tool_path in $JAVA_HOME/bin/*; do \
+#          tool=`basename $tool_path`; \
+#          update-alternatives --install /usr/bin/$tool $tool $tool_path 10000; \
+#          update-alternatives --set $tool $tool_path; \
+#        done \
+#    && rm $JAVA_HOME/lib/security/cacerts \  JAVA1.8은 없음
+#    && ln -s /etc/ssl/certs/java/cacerts $JAVA_HOME/lib/security/cacerts \  
+
+
+#ARG INSTALLD_MAVEN_VERSIONS="3.6.3 3.9.10"
+ARG MAVEN_VERSION="3.6.3"
+#ARG MAVEN_DOWNLOAD_SHA512="c35a1803a6e70a126e80b2b3ae33eed961f83ed74d18fcd16909b2d44d7dada3203f1ffe726c17ef8dcca2dcaa9fca676987befeadc9b9f759967a8cb77181c0 3.6.3\n4ef617e421695192a3e9a53b3530d803baf31f4269b26f9ab6863452d833da5530a4d04ed08c36490ad0f141b55304bceed58dbf44821153d94ae9abf34d0e1b 3.9.10"
+ARG MAVEN_DOWNLOAD_SHA512="c35a1803a6e70a126e80b2b3ae33eed961f83ed74d18fcd16909b2d44d7dada3203f1ffe726c17ef8dcca2dcaa9fca676987befeadc9b9f759967a8cb77181c0"
+ARG MAVEN_HOME="/opt/maven"
+ARG MAVEN_CONFIG_HOME="/root/.m2"
+
+RUN set -ex \
+    # Install Maven
+    # && for version in ${INSTALLD_MAVEN_VERSIONS}; do \
+    #   filename="apache-maven-${version}-bin.tar.gz" \
+    #   && mkdir -p ${MAVEN_HOME}-${version} \
+    #   && curl -LSso /var/tmp/${filename} https://archive.apache.org/dist/maven/maven-3/${version}/binaries/${filename} \
+    #   && echo "${MAVEN_DOWNLOAD_SHA512}" | grep "${version}" | sed "s|${version}|/var/tmp/${filename}|" | sha512sum -c - \
+    #   && tar xzf /var/tmp/${filename} -C ${MAVEN_HOME}-${version} --strip-components=1 \
+    #   && rm /var/tmp/${filename} \
+    #   && mkdir -p ${MAVEN_CONFIG_HOME} \
+    # ; done
+    && mkdir -p $MAVEN_HOME \
+    && curl -LSso /var/tmp/apache-maven-$MAVEN_VERSION-bin.tar.gz https://archive.apache.org/dist/maven/maven-3/$MAVEN_VERSION/binaries/apache-maven-$MAVEN_VERSION-bin.tar.gz \
+    && echo "$MAVEN_DOWNLOAD_SHA512 /var/tmp/apache-maven-$MAVEN_VERSION-bin.tar.gz" | sha512sum -c - \
+    && tar xzf /var/tmp/apache-maven-$MAVEN_VERSION-bin.tar.gz -C $MAVEN_HOME --strip-components=1 \
+    && rm /var/tmp/apache-maven-$MAVEN_VERSION-bin.tar.gz \
+    && update-alternatives --install /usr/bin/mvn mvn /opt/maven/bin/mvn 10000 \
+    && mkdir -p $MAVEN_CONFIG_HOME 
+
+
+# Gradle 버전 지정
+ARG GRADLE_VERSION=5.6.4
+ENV GRADLE_HOME=/opt/gradle/gradle-${GRADLE_VERSION}
+
+# Gradle 설치
+RUN set -ex \
+    && apt-get update && apt-get install -y wget unzip \
+    && wget https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip -P /tmp \
+    && unzip /tmp/gradle-${GRADLE_VERSION}-bin.zip -d /opt/gradle \
+    && rm /tmp/gradle-${GRADLE_VERSION}-bin.zip
+
+# helm
+RUN set -ex \
+    && curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 \
+    && chmod 700 get_helm.sh \
+    && ./get_helm.sh
+
+ENV PATH="${PATH}:${MAVEN_HOME}/bin:${GRADLE_HOME}/bin"
+
+CMD ["tail", "-f", "/dev/null"]

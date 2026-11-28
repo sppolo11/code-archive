@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "pvc-monitor.fullname" . }}-test-connection"
+  labels:
+    {{- include "pvc-monitor.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+spec:
+  containers:
+    - name: wget
+      image: busybox
+      command: ['wget']
+      args: ['{{ include "pvc-monitor.fullname" . }}:{{ .Values.service.port }}']
+  restartPolicy: Never

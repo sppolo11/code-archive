@@ -1,0 +1,18 @@
+namespace: monitoring
+serviceAccount: pvc-monitor-sa
+
+image:
+  repository: 560767329952.dkr.ecr.ap-northeast-2.amazonaws.com/pvc-monitor
+  tag: latest
+  pullPolicy: Always
+
+slack:
+  alertWebhook: "<SLACK_WEBHOOK_URL>cG"
+  reportWebhook: "<SLACK_WEBHOOK_URL>z5"
+
+alert:
+  schedule: "5 * * * *"   # 매 시간
+
+daily:
+  schedule: "0 0 * * *"    # 매일 9시
+

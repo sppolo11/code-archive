@@ -1,0 +1,242 @@
+{
+  "title": "Spring Boot API Calls Overview (V8 - Final Actuator Wildcard Exclusion)",
+  "uid": "api-calls-spring-boot-v8",
+  "tags": [
+    "spring-boot",
+    "prometheus",
+    "api",
+    "variables"
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "namespace",
+        "type": "query",
+        "query": "label_values(http_server_requests_seconds_count, namespace)",
+        "datasource": "Prometheus",
+        "refresh": 1,
+        "regex": "",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "includeAll": true,
+        "multi": true
+      },
+      {
+        "name": "application",
+        "type": "query",
+        "query": "label_values(http_server_requests_seconds_count{namespace=~\"$namespace\"}, application)",
+        "datasource": "Prometheus",
+        "refresh": 1,
+        "regex": "",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "includeAll": true,
+        "multi": true
+      },
+      {
+        "name": "instance",
+        "type": "query",
+        "query": "label_values(http_server_requests_seconds_count{namespace=~\"$namespace\", application=~\"$application\"}, instance)",
+        "datasource": "Prometheus",
+        "refresh": 1,
+        "regex": "",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "includeAll": true,
+        "multi": true
+      }
+    ]
+  },
+  "panels": [
+    {
+      "title": "1. Overall Requests Per Second (RPS)",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "h": 8,
+        "w": 12
+      },
+      "targets": [
+        {
+          "expr": "sum by (application) (rate(http_server_requests_seconds_count{namespace=~\"$namespace\", application=~\"$application\", instance=~\"$instance\", uri!~ \".*actuator.*\"}[1m]))",
+          "legendFormat": "Total RPS (App: {{application}})",
+          "refId": "A",
+          "datasource": "Prometheus"
+        }
+      ],
+      "options": {
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "req/sec",
+          "mappings": []
+        }
+      }
+    },
+    {
+      "title": "2. Top 10 URIs by Request Rate",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "h": 8,
+        "w": 12
+      },
+      "targets": [
+        {
+          "expr": "topk(10, sum by (uri) (rate(http_server_requests_seconds_count{namespace=~\"$namespace\", application=~\"$application\", instance=~\"$instance\", uri!~ \".*actuator.*\"}[1m])))",
+          "legendFormat": "{{uri}}",
+          "refId": "A",
+          "datasource": "Prometheus"
+        }
+      ],
+      "options": {
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "req/sec",
+          "mappings": []
+        }
+      }
+    },
+    {
+      "title": "3. Requests by HTTP Status Code",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "h": 8,
+        "w": 12
+      },
+      "targets": [
+        {
+          "expr": "sum by (status) (rate(http_server_requests_seconds_count{namespace=~\"$namespace\", application=~\"$application\", instance=~\"$instance\", uri!~ \".*actuator.*\"}[5m]))",
+          "legendFormat": "Status {{status}}",
+          "refId": "A",
+          "datasource": "Prometheus"
+        }
+      ],
+      "options": {
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "req/sec",
+          "mappings": []
+        }
+      }
+    },
+    {
+      "title": "4. 4xx/5xx Error Rate (Last 5 Mins)",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "h": 8,
+        "w": 12
+      },
+      "targets": [
+        {
+          "expr": "sum by (outcome) (rate(http_server_requests_seconds_count{namespace=~\"$namespace\", application=~\"$application\", instance=~\"$instance\", outcome=~\"SERVER_ERROR|CLIENT_ERROR\", uri!~ \".*actuator.*\"}[5m]))",
+          "legendFormat": "Outcome: {{outcome}}",
+          "refId": "A",
+          "datasource": "Prometheus"
+        }
+      ],
+      "options": {
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "req/sec",
+          "mappings": []
+        }
+      }
+    },
+    {
+      "title": "5. 📈 All URI Requests Per Second (RPS)",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "h": 8,
+        "w": 24
+      },
+      "targets": [
+        {
+          "expr": "sum by (uri) (rate(http_server_requests_seconds_count{namespace=~\"$namespace\", application=~\"$application\", instance=~\"$instance\", uri!~ \".*actuator.*\"}[1m]))",
+          "legendFormat": "{{uri}}",
+          "refId": "A",
+          "datasource": "Prometheus"
+        }
+      ],
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "req/sec",
+          "mappings": []
+        }
+      }
+    },
+    {
+      "title": "6. 📊 URI별 호출 수 (Calls Per Step, Actuator 제외)",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "h": 10,
+        "w": 24
+      },
+      "targets": [
+        {
+          "expr": "sum by (uri, application) (increase(http_server_requests_seconds_count{namespace=~\"$namespace\", application=~\"$application\", instance=~\"$instance\", uri!~ \".*actuator.*\"}[$__interval]))",
+          "legendFormat": "{{uri}} ({{application}})",
+          "refId": "A",
+          "datasource": "Prometheus"
+        }
+      ],
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "mappings": []
+        }
+      }
+    }
+  ],
+  "schemaVersion": 36,
+  "refresh": "1m",
+  "version": 8,
+  "gnetId": null
+}

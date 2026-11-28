@@ -1,0 +1,70 @@
+{{- /* PVC Monitor CronJobs Template */ -}}
+{{- $ns := .Values.namespace | default "monitoring" -}}
+
+{{- $sa := .Values.serviceAccount | default "pvc-monitor-sa" -}}
+
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: pvc-monitor-alert
+  namespace: {{ $ns }}
+  labels:
+    app: pvc-monitor
+spec:
+  schedule: {{ .Values.alert.schedule | quote }}
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            app: pvc-monitor-alert
+        spec:
+          serviceAccountName: {{ $sa }}
+          restartPolicy: Never
+          containers:
+            - name: pvc-monitor-alert
+              image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
+              imagePullPolicy: {{ .Values.image.pullPolicy | default "Always" }}
+              command: ["/bin/bash", "-c", "./pvc_monitor.sh alert"]
+              env:
+                - name: SLACK_WEBHOOK_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: pvc-monitor-secret
+                      key: alertWebhook
+
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: pvc-monitor-daily
+  namespace: {{ $ns }}
+  labels:
+    app: pvc-monitor
+spec:
+  schedule: {{ .Values.daily.schedule | quote }}
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            app: pvc-monitor-daily
+        spec:
+          serviceAccountName: {{ $sa }}
+          restartPolicy: Never
+          containers:
+            - name: pvc-monitor-daily
+              image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
+              imagePullPolicy: {{ .Values.image.pullPolicy | default "Always" }}
+              command: ["/bin/bash", "-c", "./pvc_monitor.sh daily"]
+              env:
+                - name: SLACK_WEBHOOK_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: pvc-monitor-secret
+                      key: reportWebhook
+
+# Additional Helm templates for full setup will be added below.
+
+

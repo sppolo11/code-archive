@@ -1,0 +1,911 @@
+## Provide a name in place of kube-prometheus-stack for `app:` labels
+##
+nameOverride: ""
+
+## Override the deployment namespace
+##
+namespaceOverride: "monitoring"
+
+## Provide custom recording or alerting rules to be deployed into the cluster.
+##
+additionalPrometheusRulesMap:
+  deployment-deadline-exceeded:
+    groups:
+      - name: deployment.rules
+        rules:
+          - alert: DeploymentProgressDeadlineExceeded
+            expr: kube_deployment_status_condition{condition="Progressing",status="false",reason="ProgressDeadlineExceeded"} == 1
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "🚨 Deployment {{ $labels.namespace }}/{{ $labels.deployment }} 실패"
+              description: "💥 {{ $labels.deployment }} in {{ $labels.namespace }} exceeded its progress deadline!"
+  pod-high-cpu:
+    groups:
+      - name: pod.cpu.rules
+        rules:
+          - alert: PodHighCPU
+            expr: rate(container_cpu_usage_seconds_total{container!=""}[5m]) > 0.8
+            for: 2m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Container {{ $labels.container }} CPU 800m 초과"
+              description: |
+                Container {{ $labels.container }} in Pod {{ $labels.namespace }}/{{ $labels.pod }} is using over 800m CPU for 2 minutes.
+  pvc-usage-alert:
+    groups:
+      - name: pvc.usage.rules
+        rules:
+          - alert: PVCUsageHighCritical
+            expr: |
+              (kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes) * 100 > 90
+            for: 5m
+            labels:
+              severity: critical
+            annotations:
+              summary: "PVC 사용률 90% 초과"
+              description: "PVC {{ $labels.persistentvolumeclaim }} in {{ $labels.namespace }} is over 90% full."
+
+          - alert: PVCUsageWarning
+            expr: |
+              (kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes) * 100 > 75
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "PVC 사용률 75% 초과"
+              description: "PVC {{ $labels.persistentvolumeclaim }} in {{ $labels.namespace }} is over 75% full."
+
+#  rule-name:
+#    groups:
+#    - name: my_group
+#      rules:
+#      - record: my_record
+#        expr: 100 * my_record
+
+
+## Configuration for alertmanager
+## ref: https://prometheus.io/docs/alerting/alertmanager/
+##
+alertmanager:
+
+  ## Deploy alertmanager
+  ##
+  enabled: true
+
+  ## Alertmanager configuration directives
+  ## ref: https://prometheus.io/docs/alerting/configuration/#configuration-file
+  ##      https://prometheus.io/webtools/alerting/routing-tree-editor/
+  ##
+  config:
+    global:
+      resolve_timeout: 5m
+    inhibit_rules:
+      - source_matchers:
+          - 'severity = critical'
+        target_matchers:
+          - 'severity =~ warning|info'
+        equal:
+          - 'namespace'
+          - 'alertname'
+      - source_matchers:
+          - 'severity = warning'
+        target_matchers:
+          - 'severity = info'
+        equal:
+          - 'namespace'
+          - 'alertname'
+      - source_matchers:
+          - 'alertname = InfoInhibitor'
+        target_matchers:
+          - 'severity = info'
+        equal:
+          - 'namespace'
+      - target_matchers:
+          - 'alertname = InfoInhibitor'
+    route:
+      group_by: ['alertname', 'namespace', 'job']
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 12h
+      receiver: 'default'
+      routes:
+      - receiver: 'slack-notification-warning'
+        matchers:
+          - severity = 'warning'
+      - receiver: 'slack-notification-critical'
+        matchers:
+          - severity = 'critical'
+    receivers:
+    - name: 'default'
+      slack_configs:
+        - channel: '#noti-alerts-channel'
+          send_resolved: false
+          username: 'default'
+          api_url: <SLACK_WEBHOOK_URL>cG
+          text: 'defalut alarm'
+    - name: 'slack-notification-warning'
+      slack_configs:
+        - channel: '#noti-alerts-channel'
+          send_resolved: true
+          username: 'warning-alert'
+          api_url: <SLACK_WEBHOOK_URL>cG
+          title: '{{ .Status | toUpper }} - {{ .CommonLabels.alertname }}'
+          text: >-
+            {{ range .Alerts }}
+            *Alert:* {{ .Labels.alertname }} <br>
+            {{ if .Labels.pod }}
+            *Pod:* `{{ .Labels.pod }}` <br>
+            {{- end }}
+            {{ if .Labels.namespace }}
+            *Namespace:* `{{ .Labels.namespace }}` <br>
+            {{ end }}
+            *Severity:* `{{ .Labels.severity }}` <br>
+            *Summary:* {{ .Annotations.summary }} <br>
+            {{ end }}
+          mrkdwn: true
+    - name: 'slack-notification-critical'
+      slack_configs:
+        - channel: '#noti-alerts-channel'
+          send_resolved: true
+          username: 'critical-alert'
+          api_url: <SLACK_WEBHOOK_URL>cG
+          title: '{{ .Status | toUpper }} - {{ .CommonLabels.alertname }}'
+          text: >-
+            {{ range .Alerts }}
+            *Alert:* {{ .Labels.alertname }} <br>
+            {{ if .Labels.pod }}
+            *Pod:* `{{ .Labels.pod }}` <br>
+            {{- end }}
+            {{ if .Labels.namespace }}
+            *Namespace:* `{{ .Labels.namespace }}` <br>
+            {{ end }}
+            *Severity:* `{{ .Labels.severity }}` <br>
+            *Summary:* {{ .Annotations.summary }} <br>
+            {{ end }}
+          mrkdwn: true
+    templates:
+    - '/etc/alertmanager/config/*.tmpl'
+
+  ## Settings affecting alertmanagerSpec
+  ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#alertmanagerspec
+  ##
+  alertmanagerSpec:
+
+    ## Size is the expected size of the alertmanager cluster. The controller will eventually make the size of the
+    ## running cluster equal to the expected size.
+    replicas: 1
+
+    ## Time duration Alertmanager shall retain data for. Default is '120h', and must match the regular expression
+    ## [0-9]+(ms|s|m|h) (milliseconds seconds minutes hours).
+    ##
+    retention: 60h
+
+    ## Define which Nodes the Pods are scheduled on.
+    ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
+    ##
+    nodeSelector:
+      node-role: monitoring 
+
+    ## Define resources requests and limits for single Pods.
+    ## ref: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+    ##
+    resources: 
+      requests:
+        cpu: 40m
+        memory: 128Mi
+      limits:
+        cpu: 80m
+        memory: 128Mi
+
+    ## If specified, the pod's tolerations.
+    ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
+    ##
+    tolerations: 
+      - key: "monitoring"
+        operator: "Equal"
+        value: "true"
+        effect: "NoSchedule"
+
+## Using default values from https://github.com/grafana/helm-charts/blob/main/charts/grafana/values.yaml
+##
+grafana:
+  enabled: true
+  namespaceOverride: ""
+
+  ## ForceDeployDatasources Create datasource configmap even if grafana deployment has been disabled
+  ##
+  forceDeployDatasources: false
+
+  ## ForceDeployDashboard Create dashboard configmap even if grafana deployment has been disabled
+  ##
+  forceDeployDashboards: false
+
+  ## Deploy default dashboards
+  ##
+  defaultDashboardsEnabled: true
+
+  annotations:
+    argocd.argoproj.io/sync-wave: "10"
+
+  nodeSelector:
+    node-role: monitoring
+
+  tolerations:
+    - key: monitoring
+      operator: Equal
+      value: "true"
+      effect: NoSchedule
+
+  datasources:
+    datasources.yaml:
+      apiVersion: 1
+      datasources:
+        - name: hevit-monitoring-replica
+          type: mysql
+          access: proxy
+          url: "${HEVIT_HOST}"
+          user: "${HEVIT_USER}"
+          database: "${HEVIT_DATABASE}"
+          isDefault: false
+          secureJsonData:
+            password: "${HEVIT_PASSWORD}"
+          jsonData:
+            tlsSkipVerify: true
+            maxOpenConns: 10
+            maxIdleConns: 2
+            connMaxLifetime: 14400
+
+        - name: herit-loki
+          type: loki
+          access: proxy
+          url: http://loki-gateway.observability.svc.cluster.local
+          isDefault: false
+          editable: true
+
+  dashboardProviders:
+    dashboardproviders.yaml:
+      apiVersion: 1
+      providers:
+        - name: custom
+          orgId: 1
+          folder: custom-dashboards
+          type: file
+          disableDeletion: false
+          editable: true
+          options:
+            path: /var/lib/grafana/dashboards/custom
+
+        - name: default
+          orgId: 1
+          folder: default-dashboards
+          type: file
+          disableDeletion: false
+          editable: true
+          options:
+            path: /var/lib/grafana/dashboards/default
+
+  dashboards:
+    custom:                                                                   ##  is equal dashboardProviders.providers.name 
+      springboot:                                                             ##  will be filename (in the container)
+        file: dashboards/custom/spring.json                                          ##  path and filename (local)
+      kafka_exporter:
+        file: dashboards/custom/kafka_exporter.json
+      api:
+        file: dashboards/custom/api.json
+    default:
+      alertmanager-overview:
+        file: dashboards/default/alertmanager-overview.json
+      apiserver:
+        file: dashboards/default/apiserver.json
+      cluster-total:
+        file: dashboards/default/cluster-total.json
+      controller-manager:
+        file: dashboards/default/controller-manager.json
+      etcd:
+        file: dashboards/default/etcd.json
+      grafana-overview:
+        file: dashboards/default/grafana-overview.json
+      k8s-coredns:
+        file: dashboards/default/k8s-coredns.json
+      k8s-resources-cluster:
+        file: dashboards/default/k8s-resources-cluster.json
+      k8s-resources-multicluster:
+        file: dashboards/default/k8s-resources-multicluster.json
+      k8s-resources-namespace:
+        file: dashboards/default/k8s-resources-namespace.json
+      k8s-resources-node:
+        file: dashboards/default/k8s-resources-node.json
+      k8s-resources-pod:
+        file: dashboards/default/k8s-resources-pod.json
+      k8s-resources-workload:
+        file: dashboards/default/k8s-resources-workload.json
+      k8s-resources-workloads-namespace:
+        file: dashboards/default/k8s-resources-workloads-namespace.json
+      kubelet:
+        file: dashboards/default/kubelet.json
+      namespace-by-pod:
+        file: dashboards/default/namespace-by-pod.json
+      namespace-by-workload:
+        file: dashboards/default/namespace-by-workload.json
+      node-cluster-rsrc-use:
+        file: dashboards/default/node-cluster-rsrc-use.json
+      node-rsrc-use:
+        file: dashboards/default/node-rsrc-use.json
+      nodes-aix:
+        file: dashboards/default/nodes-aix.json
+      nodes-darwin:
+        file: dashboards/default/nodes-darwin.json
+      nodes:
+        file: dashboards/default/nodes.json
+      persistentvolumesusage:
+        file: dashboards/default/persistentvolumesusage.json
+      pod-total:
+        file: dashboards/default/pod-total.json
+      prometheus:
+        file: dashboards/default/prometheus.json
+      proxy:
+        file: dashboards/default/proxy.json
+      scheduler:
+        file: dashboards/default/scheduler.json
+      workload-total:
+        file: dashboards/default/workload-total.json
+
+  ## Deploy GrafanaDashboard CRDs that reference dashboards from ConfigMaps when grafana-operator is used
+  ## These settings control how dashboards are integrated with the Grafana Operator
+  ## Note: End user still need to create is own kind: GrafanaDataSource for Prometheus
+  ## eg:
+  ## apiVersion: grafana.integreatly.org/v1beta1
+  ## kind: GrafanaDatasource
+  ## metadata:
+  ##   name: prometheus
+  ##   annotations: {}
+  ## spec:
+  ##   allowCrossNamespaceImport: true
+  ##   instanceSelector:
+  ##     matchLabels:
+  ##       app: grafana
+  ##   datasource:
+  ##     name: prometheus
+  ##     type: prometheus
+  ##     access: proxy
+  ##     url: http://prometheus-operated.prometheus-stack.svc.cluster.local:9090
+  ##     isDefault: true
+  ##     jsonData:
+  ##       "tlsSkipVerify": true
+  ##       "timeInterval": "5s"
+  ##
+
+  ## Timezone for the default dashboards
+  ## Other options are: browser or a specific timezone, i.e. Europe/Luxembourg
+  ##
+  defaultDashboardsTimezone: Asia/Seoul
+
+  ## Editable flag for the default dashboards
+  ##
+  defaultDashboardsEditable: true
+
+  ## Default interval for Grafana dashboards
+  ##
+  defaultDashboardsInterval: 5m
+
+  adminUser: admin
+  adminPassword: prom-opeator
+
+  replicas: 1 
+
+  ingress:
+    ## If true, Grafana Ingress will be created
+    ##
+    enabled: true
+
+    ## IngressClassName for Grafana Ingress.
+    ## Should be provided if Ingress is enable.
+    ##
+    ingressClassName: alb
+
+    ## Annotations for Grafana Ingress
+    ##
+    annotations:
+      alb.ingress.kubernetes.io/backend-protocol: "HTTP"
+      alb.ingress.kubernetes.io/healthcheck-protocol: "HTTP"
+      # heviton.com
+      #alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:ap-northeast-2:560767329952:certificate/76e69b80-25ed-473b-bf04-bc552b867bd7"
+      # herit.net
+      alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:ap-northeast-2:560767329952:certificate/6fb93cff-0d83-4ca2-af74-3e2f029166f7"
+      # heviton.co.kr
+      #alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:ap-northeast-2:560767329952:certificate/d94ca521-0492-4024-b64c-26167c2a73fb"
+      alb.ingress.kubernetes.io/group.name: "alb-private-web-eks"
+      alb.ingress.kubernetes.io/group.order: "92"
+      alb.ingress.kubernetes.io/healthcheck-path: "/api/health"
+      alb.ingress.kubernetes.io/listen-ports: "[{\"HTTPS\":443}]"
+      alb.ingress.kubernetes.io/load-balancer-name: "alb-private-web-eks"
+      alb.ingress.kubernetes.io/scheme: "internet-facing"
+      alb.ingress.kubernetes.io/security-groups: "sg-0dbda9776136bc945, sg-00eca705bce648ceb, sg-00423c67862fea209"
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/subnets: "subnet-0fb0554988cb3dff2, subnet-07cac79bf7c8cc4f1"
+      alb.ingress.kubernetes.io/target-type: "ip"
+      kubernetes.io/ingress.class: "alb" 
+      # kubernetes.io/ingress.class: nginx
+      # kubernetes.io/tls-acme: "true"
+
+    ## Labels to be added to the Ingress
+    ##
+    labels: {}
+
+    ## Hostnames.
+    ## Must be provided if Ingress is enable.
+    ##
+    hosts:
+      - grafana.herit.net
+    # hosts: []
+
+    ## Path for grafana ingress
+    path: /
+
+    ## TLS configuration for grafana Ingress
+    ## Secret must be manually created in the namespace
+    ##
+    tls: []
+    # - secretName: grafana-general-tls
+    #   hosts:
+    #   - grafana.example.com
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+
+  # # To make Grafana persistent (Using Statefulset)
+  # #
+  persistence:
+    annotations:
+      argocd.argoproj.io/sync-wave: "-1"
+    enabled: true
+    createPVC: false
+    type: pvc
+    # storageClassName: "efs-grafana-sc"
+    existingClaim: kube-prometheus-stack-grafana-pvc
+    # volumeName: efs-grafana-pv
+    # accessModes:
+      # - ReadWriteMany
+    # size: 100Gi
+    # finalizers:
+      # - kubernetes.io/pvc-protection
+
+#  serviceAccount:
+#    create: true
+#    autoMount: true
+#    name: grafana-sa
+#    annotations:
+#      eks.amazonaws.com/role-arn: arn:aws:iam::560767329952:policy/grafana-codecommit-read-policy
+
+  serviceAccount:
+    annotations: {}
+    automountServiceAccountToken: false
+    create: true
+    name: ""
+
+
+  sidecar:
+    resources:
+      requests:
+        cpu: 20m
+        memory: 128Mi
+      limits:
+        cpu: 40m
+        memory: 128Mi
+    dashboards:
+      enabled: false
+      label: grafana_dashboard
+      labelValue: "1"
+      # folder: /var/lib/grafana/dashboards
+      # Allow discovery in all namespaces for dashboards
+      searchNamespace: ALL
+
+      # Support for new table panels, when enabled grafana auto migrates the old table panels to newer table panels
+      enableNewTablePanelSyntax: false
+
+      ## Annotations for Grafana dashboard configmaps
+      ##
+      annotations: {}
+      multicluster:
+        global:
+          enabled: false
+        etcd:
+          enabled: false
+      provider:
+        allowUiUpdates: false
+    datasources:
+      enabled: true
+      defaultDatasourceEnabled: true
+      isDefaultDatasource: true
+
+      name: Prometheus
+      uid: prometheus
+
+      ## URL of prometheus datasource
+      ##
+      # url: http://prometheus-stack-prometheus:9090/
+
+      ## Prometheus request timeout in seconds
+      # timeout: 30
+
+      # If not defined, will use prometheus.prometheusSpec.scrapeInterval or its default
+      # defaultDatasourceScrapeInterval: 15s
+
+      ## Annotations for Grafana datasource configmaps
+      ##
+      annotations: {}
+
+      ## Set method for HTTP to send query to datasource
+      httpMethod: POST
+
+      ## Create datasource for each Pod of Prometheus StatefulSet;
+      ## this uses by default the headless service `prometheus-operated` which is
+      ## created by Prometheus Operator. In case you deployed your own Service for your
+      ## Prometheus instance, you can specifiy it with the field `prometheusServiceName`
+      ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/0fee93e12dc7c2ea1218f19ae25ec6b893460590/pkg/prometheus/statefulset.go#L255-L286
+      createPrometheusReplicasDatasources: false
+      prometheusServiceName: prometheus-operated
+      label: grafana_datasource
+      labelValue: "1"
+
+      ## Field with internal link pointing to existing data source in Grafana.
+      ## Can be provisioned via additionalDataSources
+      exemplarTraceIdDestinations: {}
+        # datasourceUid: Jaeger
+        # traceIdLabelName: trace_id
+        # urlDisplayLabel: View traces
+      alertmanager:
+        enabled: true
+        name: Alertmanager
+        uid: alertmanager
+        handleGrafanaManagedAlerts: false
+        implementation: prometheus
+
+  extraConfigmapMounts: []
+  # - name: certs-configmap
+  #   mountPath: /etc/grafana/ssl/
+  #   configMap: certs-configmap
+  #   readOnly: true
+
+  deleteDatasources: []
+  # - name: example-datasource
+  #   orgId: 1
+
+  ## Configure additional grafana datasources (passed through tpl)
+  ## ref: https://grafana.com/docs/grafana/latest/administration/provisioning/#datasources
+  additionalDataSources: []
+  # - name: prometheus-sample
+  #   access: proxy
+  #   basicAuth: true
+  #   secureJsonData:
+  #       basicAuthPassword: pass
+  #   basicAuthUser: daco
+  #   editable: false
+  #   jsonData:
+  #       tlsSkipVerify: true
+  #   orgId: 1
+  #   type: prometheus
+  #   url: https://{{ printf "%s-prometheus.svc" .Release.Name }}:9090
+  #   version: 1
+
+  # Flag to mark provisioned data sources for deletion if they are no longer configured.
+  # It takes no effect if data sources are already listed in the deleteDatasources section.
+  # ref: https://grafana.com/docs/grafana/latest/administration/provisioning/#example-data-source-configuration-file
+  prune: false
+
+  ## Passed to grafana subchart and used by servicemonitor below
+  ##
+  service:
+    portName: http-web
+    ipFamilies: []
+    ipFamilyPolicy: ""
+
+  serviceMonitor:
+    # If true, a ServiceMonitor CRD is created for a prometheus operator
+    # https://github.com/prometheus-operator/prometheus-operator
+    #
+    enabled: true
+
+    # Path to use for scraping metrics. Might be different if server.root_url is set
+    # in grafana.ini
+    path: "/metrics"
+
+    #  namespace: monitoring  (defaults to use the namespace this chart is deployed to)
+
+    # labels for the ServiceMonitor
+    labels: {}
+
+    # Scrape interval. If not set, the Prometheus default scrape interval is used.
+    #
+    interval: ""
+    scheme: http
+    tlsConfig: {}
+    scrapeTimeout: 30s
+
+    ## RelabelConfigs to apply to samples before scraping
+    ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
+    ##
+    relabelings: []
+    # - sourceLabels: [__meta_kubernetes_pod_node_name]
+    #   separator: ;
+    #   regex: ^(.*)$
+    #   targetLabel: nodename
+    #   replacement: $1
+    #   action: replace
+
+  initChownData:
+    enabled: false
+
+  grafana.ini:
+    server:
+      root_url: https://grafana.herit.net
+
+
+
+
+
+## Configuration for kube-state-metrics subchart
+##
+kube-state-metrics:
+  namespaceOverride: ""
+  rbac:
+    create: true
+  releaseLabel: true
+
+  nodeSelector:
+    node-role: monitoring
+
+  tolerations:
+    - key: monitoring
+      operator: Equal
+      value: "true"
+      effect: NoSchedule
+
+
+
+## Manages Prometheus and Alertmanager components
+##
+prometheusOperator:
+  enabled: true
+  ## Admission webhook support for PrometheusRules resources added in Prometheus Operator 0.30 can be enabled to prevent incorrectly formatted
+  ## rules from making their way into prometheus and potentially preventing the container from starting
+  admissionWebhooks:
+    ## Valid values: Fail, Ignore, IgnoreOnInstallOnly
+    ## IgnoreOnInstallOnly - If Release.IsInstall returns "true", set "Ignore" otherwise "Fail"
+
+    patch:
+      enabled: true
+      image:
+        registry: registry.k8s.io
+        repository: ingress-nginx/kube-webhook-certgen
+        tag: v1.5.3  # latest tag: https://github.com/kubernetes/ingress-nginx/blob/main/images/kube-webhook-certgen/TAG
+        sha: ""
+        pullPolicy: IfNotPresent
+      resources: {}
+      ## Provide a priority class name to the webhook patching job
+      ##
+      annotations: {}
+      #   argocd.argoproj.io/hook: PreSync
+      #   argocd.argoproj.io/hook-delete-policy: HookSucceeded
+      podAnnotations: {}
+      nodeSelector:
+        node-role: monitoring 
+      affinity: {}
+      tolerations:
+        - key: "monitoring"
+          operator: "Equal"
+          value: "true"
+          effect: "NoSchedule"
+
+
+  ## Define which Nodes the Pods are scheduled on.
+  ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
+  ##
+  nodeSelector:
+    node-role: monitoring 
+
+  ## Tolerations for use with node taints
+  ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
+  ##
+  tolerations: 
+    - key: "monitoring"
+      operator: "Equal"
+      value: "true"
+      effect: "NoSchedule"
+
+  ingress:
+    enabled: true
+
+    # For Kubernetes >= 1.18 you should specify the ingress-controller via the field ingressClassName
+    # See https://kubernetes.io/blog/2020/04/02/improvements-to-the-ingress-api-in-kubernetes-1.18/#specifying-the-class-of-an-ingress
+    ingressClassName: alb
+
+    annotations: 
+      alb.ingress.kubernetes.io/backend-protocol: "HTTP"
+      # heviton.com
+      ## alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:ap-northeast-2:560767329952:certificate/76e69b80-25ed-473b-bf04-bc552b867bd7"
+      # herit.net
+      alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:ap-northeast-2:560767329952:certificate/6fb93cff-0d83-4ca2-af74-3e2f029166f7"
+      # heviton.co.kr
+      #alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:ap-northeast-2:560767329952:certificate/d94ca521-0492-4024-b64c-26167c2a73fb"
+      alb.ingress.kubernetes.io/group.name: "alb-private-web-eks"
+      alb.ingress.kubernetes.io/group.order: "93"
+      alb.ingress.kubernetes.io/healthcheck-path: "/"
+      alb.ingress.kubernetes.io/healthcheck-protocol: "HTTP"
+      alb.ingress.kubernetes.io/listen-ports: "[{\"HTTPS\":443}]"
+      alb.ingress.kubernetes.io/load-balancer-name: "alb-private-web-eks"
+      alb.ingress.kubernetes.io/scheme: "internet-facing"
+      alb.ingress.kubernetes.io/security-groups: "sg-0dbda9776136bc945, sg-00eca705bce648ceb, sg-00423c67862fea209"
+      alb.ingress.kubernetes.io/ssl-redirect: "443"
+      alb.ingress.kubernetes.io/subnets: "subnet-0fb0554988cb3dff2, subnet-07cac79bf7c8cc4f1"
+      alb.ingress.kubernetes.io/target-type: "ip"
+      kubernetes.io/ingress.class: "alb"
+
+    labels: {}
+
+    ## Redirect ingress to an additional defined port on the service
+    # servicePort: 8081
+
+    ## Hostnames.
+    ## Must be provided if Ingress is enabled.
+    ##
+    hosts:
+      - prometheus.domain.com
+    # hosts: []
+
+    ## Paths to use for ingress rules - one path should match the prometheusSpec.routePrefix
+    ##
+    paths: []
+    # - /
+
+    ## For Kubernetes >= 1.18 you should specify the pathType (determines how Ingress paths should be matched)
+    ## See https://kubernetes.io/blog/2020/04/02/improvements-to-the-ingress-api-in-kubernetes-1.18/#better-path-matching-with-path-types
+    # pathType: ImplementationSpecific
+    pathType: Prefix
+
+    ## TLS configuration for Prometheus Ingress
+    ## Secret must be manually created in the namespace
+    ##
+    tls: []
+      # - secretName: prometheus-general-tls
+      #   hosts:
+      #     - prometheus.example.com
+
+
+  ## Settings affecting prometheusSpec
+  ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#prometheusspec
+  ##
+  prometheusSpec:
+
+    ## Image of Prometheus.
+    ##
+    image:
+      registry: quay.io
+      repository: prometheus/prometheus
+      tag: v3.4.1
+      sha: ""
+
+    ## Tolerations for use with node taints
+    ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
+    ##
+    tolerations: 
+      - key: "monitoring"
+        operator: "Equal"
+        value: "true"
+        effect: "NoSchedule"
+
+    ## Define which Nodes the Pods are scheduled on.
+    ## ref: https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/#nodeselector
+    ##
+    nodeSelector:
+      node-role: monitoring 
+
+    ## Namespaces to be selected for ServiceMonitor discovery.
+    ##
+    # serviceMonitorNamespaceSelector: {}
+    ## Example which selects ServiceMonitors in namespaces with label "prometheus" set to "somelabel"
+    serviceMonitorNamespaceSelector:
+      matchLabels:
+        prometheus: enabled
+
+    ## How long to retain metrics
+    ##
+    retention: 7d
+
+    ## Maximum size of metrics
+    ##
+    retentionSize: ""
+
+    ## Resource limits & requests
+    ##
+    resources: 
+      requests:
+        cpu: 100m
+        memory: 512Mi
+      limits:
+        cpu: 200m
+        memory: 1Gi 
+
+    ## Prometheus StorageSpec for persistent data
+    ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/platform/storage.md
+    ##
+    storageSpec:
+    ## Using PersistentVolumeClaim
+    ##
+      volumeClaimTemplate:
+        spec:
+          storageClassName: gp3
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 30Gi
+    #    selector: {}
+
+    ## AdditionalScrapeConfigs allows specifying additional Prometheus scrape configurations. Scrape configurations
+    ## are appended to the configurations generated by the Prometheus Operator. Job configurations must have the form
+    ## as specified in the official Prometheus documentation:
+    ## https://prometheus.io/docs/prometheus/latest/configuration/configuration/#scrape_config. As scrape configs are
+    ## appended, the user is responsible to make sure it is valid. Note that using this feature may expose the possibility
+    ## to break upgrades of Prometheus. It is advised to review Prometheus release notes to ensure that no incompatible
+    ## scrape configs are going to break Prometheus after the upgrade.
+    ## AdditionalScrapeConfigs can be defined as a list or as a templated string.
+    ##
+    ## The scrape configuration example below will find master nodes, provided they have the name .*mst.*, relabel the
+    ## port to 2379 and allow etcd scraping provided it is running on all Kubernetes master nodes
+    ##
+    additionalScrapeConfigs:
+      - job_name: "burrow"
+        static_configs:
+          - targets: 
+              - "172.31.54.121:8000"
+            labels:
+              instance: "KAFKA_LAG"
+
+    # - job_name: kube-etcd
+    #   kubernetes_sd_configs:
+    #     - role: node
+    #   scheme: https
+    #   tls_config:
+    #     ca_file:   /etc/prometheus/secrets/etcd-client-cert/etcd-ca
+    #     cert_file: /etc/prometheus/secrets/etcd-client-cert/etcd-client
+    #     key_file:  /etc/prometheus/secrets/etcd-client-cert/etcd-client-key
+    #   relabel_configs:
+    #   - action: labelmap
+    #     regex: __meta_kubernetes_node_label_(.+)
+    #   - source_labels: [__address__]
+    #     action: replace
+    #     targetLabel: __address__
+    #     regex: ([^:;]+):(\d+)
+    #     replacement: ${1}:2379
+    #   - source_labels: [__meta_kubernetes_node_name]
+    #     action: keep
+    #     regex: .*mst.*
+    #   - source_labels: [__meta_kubernetes_node_name]
+    #     action: replace
+    #     targetLabel: node
+    #     regex: (.*)
+    #     replacement: ${1}
+    #   metric_relabel_configs:
+    #   - regex: (kubernetes_io_hostname|failure_domain_beta_kubernetes_io_region|beta_kubernetes_io_os|beta_kubernetes_io_arch|beta_kubernetes_io_instance_type|failure_domain_beta_kubernetes_io_zone)
+    #     action: labeldrop
+    #
+    ## If scrape config contains a repetitive section, you may want to use a template.
+    ## In the following example, you can see how to define `gce_sd_configs` for multiple zones
+    # additionalScrapeConfigs: |
+    #  - job_name: "node-exporter"
+    #    gce_sd_configs:
+    #    {{range $zone := .Values.gcp_zones}}
+    #    - project: "project1"
+    #      zone: "{{$zone}}"
+    #      port: 9100
+    #    {{end}}
+    #    relabel_configs:
+    #    ...

@@ -1,0 +1,29 @@
+filebeat.inputs:
+- type: log
+  enabled: true
+  paths:
+    - /logs/omsLog/ami/ami-service/oms.log 
+#============================= Filebeat modules ===============================
+filebeat.config.modules:
+ path: ${path.config}/modules.d/*.yml
+ reload.enabled: false
+#==================== Elasticsearch template setting ==========================
+setup.template.settings:
+ index.number_of_shards: 1
+#----------------------------- Logstash output --------------------------------
+output.logstash:
+ hosts: ["172.31.40.133:5047"]
+#================================ Processors =====================================
+processors:
+ - add_host_metadata: ~
+ - add_cloud_metadata: ~
+ - add_docker_metadata: ~
+ - add_kubernetes_metadata: ~
+
+seccomp:
+  default_action: allow
+  syscalls:
+    - action: allow
+      names:
+        - rseq
+
