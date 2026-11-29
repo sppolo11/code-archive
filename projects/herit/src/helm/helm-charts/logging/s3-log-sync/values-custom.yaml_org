@@ -1,0 +1,81 @@
+image:
+  #repository: <AWS ACCOUNT ID>>.dkr.ecr.ap-northeast-2.amazonaws.com/s3-log-sync
+  repository: <AWS ACCOUNT ID>>.dkr.ecr.ap-northeast-2.amazonaws.com/eclipse-temurin
+  tag: jdk8
+
+aws:
+  region: ap-northeast-2
+  s3Bucket: herit-log-backup
+
+serviceAccount:
+  name: logging-irsa-sa
+
+securityContext:
+  runAsUser: 1010
+  runAsGroup: 1010
+
+volumeMounts:
+  - name: logs
+    mountPath: /logs
+
+volumes:
+  - name: logs
+    hostPath:
+      path: /logs
+
+env:
+  - name: s3_bucket
+    value: "herit-log-backup"
+  - name: TZ
+    value: "Asia/Seoul"
+
+nodeSelector: {}
+
+resources:
+  limits:
+    cpu: "250m"
+  requests:
+    cpu: "250m"
+
+script: |
+  while true; do
+    export HOME=/tmp
+    export AWS_REGION=$AWS_REGION
+    export AWS_DEFAULT_REGION=$AWS_REGION
+    TARGET_TIME=$(date -d '30 minutes ago' +%Y/%m/%d)
+    TARGET_YEAR=$(date -d '30 minutes ago' +%Y)
+    FIND_PATH="/logs/*/*"
+    echo "🚀 [S3 SYNC START] $(date)"
+    SYNC_SUCCESS=true
+
+    for logtype in omsLog callLog std history; do
+      find /logs/${logtype}/*/ -type d -path "*/${TARGET_TIME}" | while read dir; do
+        echo "🚀 [SYNC] $dir"
+        namespace=$(echo "$dir" | awk -F/ '{print $(NF-4)}')
+        service=$(echo "$dir" | awk -F/ '{print $(NF-3)}')  # logtype/team/yyyy/MM/dd → service 추출
+        echo "📦 [SERVICE] $service"
+        if ! aws s3 sync "$dir" s3://$s3_bucket/logs/${logtype}/${namespace}/${service}/${TARGET_TIME}/ --exclude "*" --include "*.gz" ; then
+          echo "❌ [ERROR] Failed to sync $dir"
+          SYNC_SUCCESS=false
+        fi
+      done
+    done
+
+    echo "✅ [S3 SYNC COMPLETE] $(date)"
+    if [ "$SYNC_SUCCESS" = true ]; then
+      echo "🧹 [LOG DELETE START] $(date)"
+      DELETE_FCOUNT=$(find ${FIND_PATH} -type f -mmin +1440 -name "*.log.gz" -path "*/${TARGET_YEAR}/*" | tee /dev/stderr | wc -l)
+      DELETE_DCOUNT=$(find ${FIND_PATH} -type d -empty -name '[0-2][0-9]' | tee /dev/stderr | wc -l)
+      find ${FIND_PATH} -type f -mmin +1440 -name "*.log.gz" -path "*/${TARGET_YEAR}/*" -exec rm {} +
+      find ${FIND_PATH} -type d -empty -name '[0-3][0-9]' -exec rmdir {} +
+      find ${FIND_PATH} -type d -empty -name '[0-2][0-9][0-9][0-9]' -exec rmdir {} +
+      find /logs/tomcat/* -type f -mmin +1440 -name "*.log" -exec rm {} +
+      echo "🧨 Deleted $DELETE_FCOUNT files"
+      echo "🧨 Deleted $DELETE_DCOUNT directories"
+      echo "✅ [LOG DELETE COMPLETE] $(date)"
+    else
+      echo "⚠️ [SKIP] S3 Sync 실패 → 로그 삭제는 건너뜀"
+    fi
+    sleep 60
+  done
+
