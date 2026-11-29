@@ -6,7 +6,7 @@ metadata:
 provisioner: efs.csi.aws.com
 parameters:     # 여기부터 추가
   provisioningMode: efs-ap
-  fileSystemId: fs-07996590ab72fb7f8
+  fileSystemId: <fs_ID>
   directoryPerms: "0775"
   uid: "1010"
   gid: "1010"

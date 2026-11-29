@@ -1,6 +1,62 @@
-# code-archive
+# Code Archive
 
-## Git Commit Type 정리
+인프라 구축 및 운영 과정에서 작성한 코드와 설정 파일, 관련 기술 문서를 정리하는 저장소입니다.
+
+AWS, Kubernetes, CI/CD, 운영 자동화 등 실제 업무에서 사용했던 자료를 중심으로 관리하고 있으며, 기존 구성의 개선 사항과 추가로 검증한 내용도 함께 기록합니다.
+
+## Projects
+
+### 01. HERIT
+
+AWS 및 Kubernetes 기반 인프라 구축과 운영 과정에서 사용한 코드와 기술 문서를 정리하였습니다.
+
+**주요 내용**
+
+- **AWS / Kubernetes** — AWS 인프라 및 EKS 환경 구성과 운영
+- **CI/CD** — AWS Code 시리즈, Jenkins, Docker, Helm, Argo CD 기반 빌드 및 배포 자동화
+- **Helm Chart** — Kubernetes 애플리케이션 및 운영 도구의 배포 설정 관리
+- **Operations / Automation** — Shell Script를 이용한 로그 점검, 데이터 처리 및 운영 작업 자동화
+
+[HERIT](./projects/herit/)
+
+### 02. JH
+
+서버 및 서비스 인프라 구축과 운영 과정에서 사용한 설정과 관련 문서를 정리합니다.
+
+[JH](./projects/jh/)
+
+## Directory Structure
+
+```text
+code-archive/
+├── README.md
+└── projects/
+    ├── herit/
+    │   ├── doc/
+    │   └── src/
+    └── jh/
+        ├── doc/
+        └── src/
+```
+
+프로젝트별로 문서와 소스 코드를 구분하여 관리합니다.
+
+| 디렉터리 | 내용 |
+|---|---|
+| `doc/` | 아키텍처, 설계 및 구현 방식, 운영 경험, 트러블슈팅 |
+| `src/` | 실제 코드 및 설정 파일 |
+
+## Documentation
+
+프로젝트별 상세 구현 내용은 각 디렉터리의 `doc/`에서 확인할 수 있으며, 관련 소스 코드는 `src/`에 보관합니다.
+
+Linux, Kubernetes, Terraform 등 공통 기술 지식은 별도의 Notion Tech Notes에서 관리합니다.
+
+
+---
+
+
+## (참고) Git Commit Type 정리
 
 | Type | 의미 | 사용 상황 | 예시 |
 |---|---|---|---|

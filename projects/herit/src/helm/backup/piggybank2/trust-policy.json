@@ -4,7 +4,7 @@
     {
       "Effect": "Allow",
       "Principal": {
-        "Federated": "arn:aws:iam::560767329952:oidc-provider/oidc.eks.ap-northeast-2.amazonaws.com/id/1F6A218B971300EAA60C1421F3EAECDD"
+        "Federated": "arn:aws:iam::<AWS_ACCOUNT_ID>:oidc-provider/oidc.eks.ap-northeast-2.amazonaws.com/id/<생략>"
       },
       "Action": "sts:AssumeRoleWithWebIdentity",
       "Condition": {
