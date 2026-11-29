@@ -1,0 +1,39 @@
+version: 0.0
+os: linux
+files:
+  - source: /ubin
+    destination: /svc/app/ami/ami-data/bin
+  - source: /config
+    destination: /svc/app/ami/ami-data/config
+
+file_exists_behavior: OVERWRITE
+
+permissions:
+  - object: /svc/app/ami/ami-data/bin
+    owner: hura
+    group: hura
+    mode: 644
+    type:
+      - file
+  - object: /svc/app/ami/ami-data/config
+    owner: hura
+    group: hura
+    mode: 644
+
+hooks:
+  BeforeInstall:
+    - location: script/Backup.sh
+      runas: hura
+      timeout: 60
+#  AfterInstall:
+#    - location: script/AfterInstall.sh
+#      runas: hura
+#      timeout: 60
+  ApplicationStart:
+    - location: script/Restart.sh
+      runas: hura
+      timeout: 60
+#  ValidateService:
+#    - location: script/Validate.sh
+#      runas: hura
+#      timeout: 60

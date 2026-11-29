@@ -1,0 +1,81 @@
+version: 0.2
+
+env:
+  shell: /bin/sh
+  variables:
+    #sonar_url: "http://<IP_ADDR>:9000"
+    #token: "<SONARQUBE_TOKEN>"
+    JAVA_8_HOME: "/usr/lib/jvm/java-1.8.0-amazon-corretto"
+    JAVA_11_HOME: "/usr/lib/jvm/java-11-amazon-corretto"
+
+phases: 
+  install:
+    on-failure: ABORT
+    runtime-versions:
+      java: corretto8
+    commands:
+      - echo ********** Nothing to do in the install phase... **********
+  pre_build:
+    commands:
+      - echo ********** pre_build **********
+      # 설정 파일 디렉토리 백업
+      - cp -ra ./config ./config_org
+      # 설정 파일 내 사내DB IP주소를 Private 에서 Public으로 변경
+      - sed -i 's&jdbc:mariadb://<Private_IP>:3306&jdbc:mariadb://<Public_IP>:3306&g' ./config/application-*
+      - sleep 1
+      # 설정 파일 내 사내kafka IP주소를 도메인으로 변경
+      - sed -i 's&<Private_IP>:9092&dev-kafka:9092&g' ./config/application-*
+      - sleep 1
+      # kafka 도메인 정보를 /etc/hosts에 추가
+      - echo '<Public_IP>     dev-kafka' >> /etc/hosts
+  build:
+    commands:
+      - echo ********** Build Started **********
+      # CodeBuild에 기본적으로 maven 3.6.3이 설치되어 있음
+      - mvn clean $MAVEN_CLI_OPTS $MAVEN_OPTS package -DskipTests=false
+      # SonarQube는 java 11 이상에서 동작하기 때문에 JAVA_HOME을 JAVA11로 변경해줘야 함.
+      - echo ********** JAVA_HOME Changed -> JAVA 11 **********
+      - JAVA_HOME=${JAVA_11_HOME}
+      - echo ********** SonarQube Started **********
+      - mvn --batch-mode test sonar:sonar -DskipTests=true -Dsonar.scm.provider=git -Dsonar.scm.disabled=true -Dsonar.host.url=${SonarUrl} -Dsonar.login=${SonarToken}
+      # 빌드 완료 후 설정 파일은 다시 원복
+      - rm -r ./config
+      - mv ./config_org ./config
+      - sleep 1
+  post_build:
+    commands:
+      - echo ********** Build Completed **********
+      - mkdir ./ubin
+      - cp -a target/*.jar ./ubin/
+      - cp -a target/*.info ./ubin/
+      - mv ./script/appspec_${BranchName}.yml ./appspec.yml
+      # CodeBuild에서 입력한 변수를 반영 스크립트에 적용하기
+      - sed -i "s%BranchName=%BranchName=${BranchName}%g" ./script/Backup.sh
+      - sed -i "s%BranchName=%BranchName=${BranchName}%g" ./script/Restart.sh
+      - sed -i "s%CommitId=%CommitId=${CommitId}%g" ./script/Restart.sh
+      - sed -i "s%SlackChannel=%SlackChannel=${SlackChannel}%g" ./script/Restart.sh
+      - sed -i "s%Service=%Service=${Service}%g" ./script/Backup.sh
+      - sed -i "s%Service=%Service=${Service}%g" ./script/Restart.sh
+      - sed -i "s%ServiceDir=%ServiceDir=${ServiceDir}%g" ./script/Backup.sh
+      - sed -i "s%ServiceDir=%ServiceDir=${ServiceDir}%g" ./script/Restart.sh
+      - sed -i "s%BackupDir=%BackupDir=${BackupDir}%g" ./script/Backup.sh
+      - sed -i "s%Delimiter=%Delimiter='${Delimiter}'%g" ./script/Restart.sh
+      - sed -i "s%Run=%Run=${Run}%g" ./script/Restart.sh
+      - sed -i "s%BinDir=%BinDir=${BinDir}%g" ./script/Restart.sh
+      
+artifacts:
+  files:
+    - ubin/*
+    - config/*
+    - script/*.sh
+    - appspec.yml
+  discard-paths: no
+
+cache:
+  paths:
+    # maven
+    - '/root/.m2/**/*'
+    # gradle
+    #- '/root/.gradle/caches/**/*'
+    
+# Date : 2024-02-14
