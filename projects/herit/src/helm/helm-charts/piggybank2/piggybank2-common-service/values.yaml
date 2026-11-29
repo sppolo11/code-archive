@@ -1,0 +1,380 @@
+# Default values for piggybank2-common-service
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+namespace: piggybank2
+replicaCount: 1
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxSurge: 1
+    maxUnavailable: 0
+image:
+  repository: <AWS ACCOUNT ID>.dkr.ecr.ap-northeast-2.amazonaws.com
+  branch: master
+  pullPolicy: IfNotPresent
+  tag: "latest"
+imagePullSecrets: []
+nameOverride: "piggybank2-common-service"
+fullnameOverride: "piggybank2-common-service"
+terminationGracePeriodSeconds: 30
+
+#serviceAccount
+serviceAccount:
+  create: false
+  automount: true
+  name: "piggybank2-irsa-sa"
+  annotations:
+    # pod-identity-agent
+    # eks.amazonaws.com/role-arn: arn:aws:iam::560767329952:role/piggybank2-irsa-sa-role
+
+hostAliases:
+  - ip: <IP ADDR>
+    hostnames:
+      - "gatherex-01"
+  - ip: <IP ADDR>
+    hostnames:
+      - "gatherex-02"
+  - ip: <IP ADDR>
+    hostnames:
+      - "gatherex-03"
+
+command:
+  - /bin/bash
+  - -c
+args: "exec sudo -E -u hura ./run.sh start"
+#argCmd: "echo '172.31.36.206   gatherEx-01\n172.31.63.143   gatherEx-02\n172.31.58.48    gatherEx-03' | sudo tee -a /etc/hosts && exec ./run.sh start"
+
+lifecycle:
+  postStart:
+    exec:
+      command:
+        - /bin/bash
+        - -c
+        - "echo application start! "
+  preStop:
+    exec:
+      command:
+        - /bin/bash
+        - -c
+        - "/svc/app/piggybank2/piggybank2-common-service/bin/rotate-and-move.sh > /logs/messages"
+
+envFrom:
+  - configMapRef:
+      name: piggybank2-common-service-cm
+  # ExternalSecrets
+  - secretRef:
+      name: aws-secret-manager
+env:
+  - name: pod_name
+    valueFrom:
+      fieldRef:
+        fieldPath: metadata.name
+  - name: node_name
+    valueFrom:
+      fieldRef:
+        fieldPath: spec.nodeName
+  - name: pod_ip
+    valueFrom:
+      fieldRef:
+        fieldPath: status.podIP
+#   - name: AWS_ACCESS_KEY_ID
+#     valueFrom:
+#       secretKeyRef:
+#         name: aws-secret-manager
+#         key: AWS_ACCESS_KEY_ID
+#   - name: AWS_SECRET_ACCESS_KEY
+#     valueFrom:
+#       secretKeyRef:
+#         name: aws-secret-manager
+#         key: AWS_SECRET_ACCESS_KEY
+
+#Spring Boot 2.3 이상부터 HealthEndpointGroups 기능 도입, 현재 버전은 2.2.6
+#그래서 /api/2.0/piggy/common/service/actuator/health 를 사용
+
+probe:
+  enabled: true
+  startupProbe:
+    httpGet:
+      path: "/api/2.0/piggy/common/service/actuator/health"
+      port: 39001
+    periodSeconds: 10
+    successThreshold: 1
+    failureThreshold: 30
+    initialDelaySeconds: 30
+  readinessProbe:
+    httpGet:
+      path: "/api/2.0/piggy/common/service/actuator/health"
+      port: 39001
+    periodSeconds: 10
+    successThreshold: 1
+    failureThreshold: 3
+  livenessProbe:
+    httpGet:
+      path: "/api/2.0/piggy/common/service/actuator/health"
+      port: 39001
+    periodSeconds: 10
+    successThreshold: 1
+    failureThreshold: 6
+
+# reloader 적용 
+podAnnotations:
+  service: piggybank2-common-service
+  secret.reloader.stakater.com/reload: "aws-secret-manager"
+  
+podLabels: {}
+
+podSecurityContext:
+  runAsUser: 0
+  runAsGroup: 0
+  fsGroup: 1010
+#securityContext:
+#  runAsUser: 1010
+#  runAsGroup: 1010
+
+sidecar:
+  enabled: true
+  name: filebeat
+  image: <AWS ACCOUNT ID>.dkr.ecr.ap-northeast-2.amazonaws.com/filebeat:piggybank2-common-service
+  imagePullPolicy: IfNotPresent
+  ports: []
+  volumeMounts:
+    - name: logs
+      mountPath: /logs
+  command: ["filebeat", "-e", "-c", "/etc/filebeat/filebeat.yml"]
+  readinessProbe:
+    exec:
+      command: ["filebeat", "test", "config", "-c", "/etc/filebeat/filebeat.yml"]
+    initialDelaySeconds: 5
+    periodSeconds: 10
+  livenessProbe:
+    exec:
+      command: ["pgrep", "filebeat"]
+    initialDelaySeconds: 10
+    periodSeconds: 15
+  resources:
+    limits:
+      cpu: "200m"
+      memory: "200Mi"
+    requests:
+      cpu: "50m"
+      memory: "50Mi"
+  securityContext:
+    runAsUser: 0
+
+extra_sidecar:
+  enabled: false
+  name: fluent-bit
+  image: "cr.fluentbit.io/fluent/fluent-bit:4.1.0"
+  imagePullPolicy: IfNotPresent
+  command:
+    - /fluent-bit/bin/fluent-bit
+  args:
+    - --workdir=/fluent-bit/etc
+    - --config=/fluent-bit/etc/conf/fluent-bit.conf
+  ports:
+    - name: http
+      containerPort: 2020
+      protocol: TCP
+  livenessProbe:
+    httpGet:
+      path: /
+      port: http
+  readinessProbe:
+    httpGet:
+      path: /api/v1/health
+      port: http
+  securityContext:
+    runAsUser: 0
+  resources:
+    limits:
+      cpu: 200m
+      memory: 200Mi
+    requests:
+      cpu: 50m
+      memory: 50Mi
+  volumeMounts:
+    - mountPath: /logs
+      name: logs # ami-data 앱과 Filebeat와 동일한 hostPath 볼륨 공유
+    - name: fluent-bit-config
+      mountPath: /fluent-bit/etc/conf
+    - name: fluent-bit-luascripts
+      mountPath: /fluent-bit/scripts
+
+service:
+  type: LoadBalancer
+  # type: ClusterIP
+  port: <PORT>
+  targetPort: <PORT>
+  name: service-port
+  # nodePort : 30000~32767
+  nodePort: {}
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-name: <AWS NLB NAME>
+    # service.beta.kubernetes.io/aws-load-balancer-scheme: "internet-facing"
+    service.beta.kubernetes.io/aws-load-balancer-scheme: "internal"
+    # service.beta.kubernetes.io/aws-load-balancer-type: "external"
+    service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: "ip"
+    service.beta.kubernetes.io/aws-load-balancer-subnets: "<SUBNET ID>"
+  protocol: TCP
+
+ingress:
+  enabled: false
+  className: alb
+  annotations: {}
+  hosts:
+    - host: chart-example.local
+      paths:
+        - path: /
+          pathType: ImplementationSpecific
+  tls: []
+
+resources:
+  requests:
+    memory: "512Mi"
+    cpu: "250m"
+    ephemeral-storage: "1Gi"
+  limits:
+    memory: "1Gi"
+    cpu: "500m"
+    ephemeral-storage: "1Gi"
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 2
+  targetCPUUtilizationPercentage: 80
+  targetMemoryUtilizationPercentage: 80
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 60
+      selectPolicy: Max
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 30
+
+volumeMounts:
+  - name: logs
+    mountPath: /logs
+  - name: external-secrets
+    mountPath: /etc/secrets
+    readOnly: true
+
+volumes:
+  - name: logs
+    hostPath:
+      path: /logs
+  - name: external-secrets
+    secret:
+      secretName: aws-secret-manager
+    # persistentVolumeClaim:
+      # claimName: piggybank2-efs-logs-pvc
+
+# piggybank2-api-service / piggybank2-tomcat-admin / piggybank2-tomcat-appweb
+extraVolumeMounts1: 
+  - name: web-resource
+    mountPath: /svc/app/piggybank2/web-resource
+extraVolumes1: 
+  - name: web-resource
+    hostPath:
+      path: /svc/app/piggybank2/web-resource
+extraVolumeMounts2:
+  - name: admin-web
+    mountPath: /svc/app/piggybank2/admin-web
+extraVolumes2: 
+  - name: admin-web
+    hostPath:
+      path: /svc/app/piggybank2/admin-web
+extraVolumeMounts3: 
+  - name: apache-admin
+    mountPath: /svc/app/piggybank2/apache-admin
+extraVolumes3: 
+  - name: apache-admin
+    hostPath:
+      path: /svc/app/piggybank2/apache-admin
+
+nodeSelector:
+  node-role: piggybank2
+  efs-mount: enabled
+  instanceFamily: t3a
+
+tolerations: []
+  # - key: "piggybank2"
+    # value: "true"
+    # operator: "Equal"
+    # effect: "NoSchedule"
+
+affinity:
+  enabled: true
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: node-role
+              operator: In
+              values:
+                - t3a
+  nodeAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        preference:
+          matchExpressions:
+            - key: zone
+              operator: In
+              values:
+                - ap-northeast-2a
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values:
+                  - piggybank2-common-service
+          topologyKey: "kubernetes.io/hostname"
+
+configMap:
+  enabled: true
+  data:
+    PROFILE: "prod"
+    JAVA_XMS: "512M"
+    JAVA_XMX: "512M"
+    JAVA_XX: "256m"
+
+secret:
+  enabled: false
+  aws:
+    accessKey: {}
+    secretKey: {}
+
+awsSecretName: aws-secret-manager
+awsNamespace: piggybank2
+
+PersistentVolumeClaim:
+  enabled: false
+  spec:
+    resources:
+      requests:
+        storage: 500Gi
+    accessModes:
+      - ReadWriteMany
+    storageClassName: "efs-logs-sc"
+    volumeName: piggybank2-efs-logs-pv
+
+serviceMonitor:
+  enabled: true
+  configs:
+    - name: piggybank2-common-service
+      namespace: piggybank2
+      release: kube-prometheus-stack
+      port: {}
+      path: /api/2.0/piggy/common/service/actuator/prometheus
+      interval: 15s
+
+pdb:
+  enabled: true
+  maxUnavailable: 0
+

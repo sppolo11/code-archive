@@ -1,0 +1,314 @@
+# Default values for piggybank2-service.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+namespace: piggybank2
+replicaCount: 1
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxSurge: 1
+    maxUnavailable: 0
+image:
+  repository: <AWS ACCOUNT ID>.dkr.ecr.ap-northeast-2.amazonaws.com
+  branch: master
+  pullPolicy: IfNotPresent
+  tag: "latest"
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+terminationGracePeriodSeconds: 30
+
+#serviceAccount
+serviceAccount:
+  create: false
+  automount: true
+  name: "piggybank2-irsa-sa"
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::<AWS ACCOUNT ID>:role/piggybank2-irsa-sa-role
+
+command:
+  - /bin/bash
+  - -c
+argCmd: "echo '<IP ADDR>   gatherEx-01\n<IP ADDR>   gatherEx-02\n<IP ADDR>    gatherEx-03' | sudo tee -a /etc/hosts && exec ./run.sh start"
+
+lifecycle:
+  postStart:
+    exec:
+      command:
+        - /bin/sh
+        - -c
+        - "echo application start! "
+  preStop:
+    exec:
+      command:
+        - /bin/bash
+        - -c
+        - "/svc/app/piggybank2/piggybank2-service/bin/rotate-and-move.sh >> /logs/messages"
+envFrom:
+  - configMapRef:
+      name: piggybank2-service-cm
+env:
+  - name: pod_name
+    valueFrom:
+      fieldRef:
+        fieldPath: metadata.name
+  - name: node_name
+    valueFrom:
+      fieldRef:
+        fieldPath: spec.nodeName
+  - name: pod_ip
+    valueFrom:
+      fieldRef:
+        fieldPath: status.podIP
+## ExternalSecrets 
+  - name: AWS_ACCESS_KEY_ID
+    valueFrom:
+      secretKeyRef:
+        name: aws-secret-manager
+        key: AWS_ACCESS_KEY_ID
+  - name: AWS_SECRET_ACCESS_KEY
+    valueFrom:
+      secretKeyRef:
+        name: aws-secret-manager
+        key: AWS_SECRET_ACCESS_KEY
+
+probe:
+  enabled: true
+  startupProbe:
+    httpGet:
+      path: "/piggybank2/piggybank2-service/actuator/health/readiness"
+      port: <PORT>
+    periodSeconds: 10
+    successThreshold: 1
+    failureThreshold: 30
+  readinessProbe:
+    httpGet:
+      path: "/piggybank2/piggybank2-service/actuator/health/readiness"
+      port: <PORT>
+    periodSeconds: 10
+    successThreshold: 1
+    failureThreshold: 3
+  livenessProbe:
+    httpGet:
+      path: "/piggybank2/piggybank2-service/actuator/health/liveness"
+      port: <PORT>
+    periodSeconds: 10
+    successThreshold: 1
+    failureThreshold: 6
+
+podAnnotations:
+  service: piggybank2-service
+  secret.reloader.stakater.com/reload: "aws-secret-manager"
+  
+podLabels: {}
+
+podSecurityContext:
+  runAsUser: 1010
+  runAsGroup: 1010
+  fsGroup: 1010
+securityContext:
+  runAsUser: 1010
+  runAsGroup: 1010
+sidecar:
+  enabled: false
+  name: efs-watchdog
+  image: curlimages/curl
+  imagePullPolicy: IfNotPresent
+  ports: []
+  volumeMounts:
+    - name: logs
+      mountPath: /logs
+  env: []
+  command:
+    - /bin/sh
+    - -c
+    - |
+      while true; do
+        timeout 3 stat /mnt/efs/.watchdog-health > /dev/null 2>&1
+        if [ $? -ne 0 ]; then
+          echo "[WATCHDOG] EFS 응답 없음! 파드 삭제!"
+          curl -k -X DELETE \
+            -H "Authorization: Bearer $(cat /var/run/secrets/kubernetes.io/serviceaccount/token)" \
+            https://${KUBERNETES_SERVICE_HOST}:${KUBERNETES_SERVICE_PORT}/api/v1/namespaces/${POD_NAMESPACE}/pods/${HOSTNAME}
+        fi
+        sleep 30
+      done
+  args: []
+service:
+  type: ClusterIP
+  port: <PORT>
+  targetPort: <PORT>
+  name: service-port
+  nodePort: {}
+ingress:
+  enabled: false
+  className: alb
+  annotations: {}
+  hosts:
+    - host: chart-example.local
+      paths:
+        - path: /
+          pathType: ImplementationSpecific
+  tls: []
+resources:
+  requests:
+    memory: "512Mi"
+    cpu: "250m"
+    ephemeral-storage: "1Gi"
+  limits:
+    memory: "1Gi"
+    cpu: "500m"
+    ephemeral-storage: "1Gi"
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 2
+  targetCPUUtilizationPercentage: 80
+  targetMemoryUtilizationPercentage: 80
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 60
+      selectPolicy: Max
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 30
+volumeMounts:
+  - name: logs
+    mountPath: /logs
+  - name: external-secrets
+    mountPath: /etc/secrets
+    readOnly: true
+volumes:
+  - name: logs
+    hostPath:
+      path: /logs
+  - name: external-secrets
+    secret:
+      secretName: aws-secret-manager
+      # secretName: piggybank2-service-secret
+    # persistentVolumeClaim:
+      # claimName: piggybank2-efs-logs-pvc
+
+extraVolumeMounts1: []
+  # - name: web-resource
+    # mountPath: /svc/app/piggybank2/web-resource
+extraVolumes1: []
+  # - name: web-resource
+    # hostPath:
+      # path: /svc/app/piggybank2/web-resource
+extraVolumeMounts2:
+  # - name: admin-web
+    # mountPath: /svc/app/piggybank2/admin-web
+extraVolumes2: []
+  # - name: admin-web
+    # hostPath:
+      # path: /svc/app/piggybank2/admin-web
+extraVolumeMounts3: []
+  # - name: apache-admin
+    # mountPath: /svc/app/piggybank2/apache-admin
+extraVolumes3: []
+  # - name: apache-admin
+    # hostPath:
+      # path: /svc/app/piggybank2/apache-admin
+
+nodeSelector:
+  node-role: piggybank2
+  #efs-mount: disabled
+  #instanceFamily: t3a
+
+tolerations: []
+  # - key: "piggybank2"
+    # value: "true"
+    # operator: "Equal"
+    # effect: "NoSchedule"
+affinity:
+  enabled: true
+  # nodeAffinity:
+    # requiredDuringSchedulingIgnoredDuringExecution:
+      # nodeSelectorTerms:
+        # - matchExpressions:
+            # - key: node-role
+              # operator: In
+              # values:
+                # - piggybank2
+  nodeAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 50
+        preference:
+          matchExpressions:
+            - key: instanceFamily
+              operator: In
+              values:
+                - t3a
+      - weight: 50
+        preference:
+          matchExpressions:
+            - key: instanceFamily
+              operator: In
+              values:
+                - m6i
+      - weight: 100
+        preference:
+          matchExpressions:
+            - key: zone
+              operator: In
+              values:
+                - ap-northeast-2a
+#  podAntiAffinity:
+#    preferredDuringSchedulingIgnoredDuringExecution:
+#      - weight: 100
+#        podAffinityTerm:
+#          labelSelector:
+#            matchExpressions:
+#              - key: app.kubernetes.io/name
+#                operator: In
+#                values:
+#                  - piggybank2-service
+#          topologyKey: "kubernetes.io/hostname"
+
+configMap:
+  enabled: true
+  data:
+    PROFILE: "prod"
+    JAVA_XMS: "512M"
+    JAVA_XMX: "512M"
+    JAVA_XX: "256m"
+
+secret:
+  enabled: false
+  aws:
+    accessKey: {}
+    secretKey: {}
+
+awsSecretName: aws-secret-manager
+awsNamespace: piggybank2
+
+
+PersistentVolumeClaim:
+  enabled: false
+  spec:
+    resources:
+      requests:
+        storage: 500Gi
+    accessModes:
+      - ReadWriteMany
+    storageClassName: "efs-logs-sc"
+    volumeName: piggybank2-efs-logs-pv
+
+serviceMonitor:
+  enabled: true
+  configs:
+    - name: piggybank2-service
+      namespace: piggybank2
+      release: kube-prometheus-stack
+      port: {}
+      path: /piggybank2/piggybank2-service/actuator/prometheus
+      interval: 15s
+
+pdb:
+  enabled: true
+  maxUnavailable: 0
+

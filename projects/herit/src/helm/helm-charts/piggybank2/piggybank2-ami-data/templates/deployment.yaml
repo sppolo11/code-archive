@@ -1,0 +1,196 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "10"
+  name: {{ include "piggybank2-ami-data.fullname" . }}
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "piggybank2-ami-data.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "piggybank2-ami-data.selectorLabels" . | nindent 6 }}
+  strategy:
+    {{- with .Values.strategy }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  template:
+    metadata:
+      annotations:
+      {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "piggybank2-ami-data.labels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- if .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml .Values.imagePullSecrets | nindent 8 }}
+      {{- end }}
+      terminationGracePeriodSeconds: {{ default 30 .Values.terminationGracePeriodSeconds }}
+      dnsPolicy: {{ default "ClusterFirst" .Values.dnsPolicy }}
+      {{- if .Values.hostAliases }}
+      hostAliases:
+        {{- toYaml .Values.hostAliases | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "piggybank2-ami-data.serviceAccountName" . }}
+      {{- if .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- end }}
+      {{- if .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml .Values.nodeSelector | nindent 8 }}
+      {{- end }}
+      {{- if .Values.affinity.enabled }}
+      affinity:
+        {{- with (omit .Values.affinity "enabled") }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- end }}
+      {{- if .Values.tolerations }}
+      tolerations:
+        {{- toYaml .Values.tolerations | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ .Chart.Name }}
+          image: "{{ .Values.image.repository }}/{{ .Chart.Name }}/{{ .Values.image.branch }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- if .Values.securityContext }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          {{- end }}
+          {{- if .Values.lifecycle }}
+          lifecycle:
+            {{- if .Values.lifecycle.postStart }}
+            postStart:
+              exec:
+                command:
+                  - {{ index .Values.lifecycle.postStart.exec.command 0 }}
+                  - {{ index .Values.lifecycle.postStart.exec.command 1 }}
+                  - {{ index .Values.lifecycle.postStart.exec.command 2 | quote }}
+            preStop:
+              exec:
+                command:
+                  - {{ index .Values.lifecycle.preStop.exec.command 0 }}
+                  - {{ index .Values.lifecycle.preStop.exec.command 1 }}
+                  - {{ index .Values.lifecycle.preStop.exec.command 2 | quote }}
+            {{- end }}
+          {{- end }}
+          command: {{ toYaml .Values.command | nindent 12 }}
+          args:
+            - {{ tpl .Values.args . | quote }}
+          {{- if .Values.envFrom }}
+          envFrom:
+            {{- toYaml .Values.envFrom | nindent 12 }}
+          {{- end }}
+
+          env:
+          {{- range .Values.env }}
+            - name: {{ .name }}
+              {{- if .value }}
+              value: {{ .value | quote }}
+              {{- else if .valueFrom }}
+              valueFrom:
+                {{- if .valueFrom.fieldRef }}
+                fieldRef:
+                  fieldPath: {{ .valueFrom.fieldRef.fieldPath }}
+                {{- else if .valueFrom.secretKeyRef }}
+                secretKeyRef:
+                  name: {{ .valueFrom.secretKeyRef.name }}
+                  key: {{ .valueFrom.secretKeyRef.key }}
+                {{- end }}
+              {{- end }}
+          {{- end }}
+          {{- if eq .Values.probe.enabled true }}
+          {{- with .Values.probe.startupProbe }}
+          startupProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.probe.readinessProbe }}
+          readinessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.probe.livenessProbe }}
+          livenessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- end }}
+          ports:
+            - name: {{ .Values.service.name }}
+              containerPort: {{ .Values.service.port }}
+              protocol: TCP
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- if or .Values.volumeMounts .Values.extraVolumeMounts1 .Values.extraVolumeMounts2 .Values.extraVolumeMounts3 }}
+          volumeMounts:
+            {{- if .Values.volumeMounts }}
+            {{- toYaml .Values.volumeMounts | nindent 12 }}
+            {{- end }}
+            {{- if .Values.extraVolumeMounts1 }}
+            {{- toYaml .Values.extraVolumeMounts1 | nindent 12 }}
+            {{- end }}
+            {{- if .Values.extraVolumeMounts2 }}
+            {{- toYaml .Values.extraVolumeMounts2 | nindent 12 }}
+            {{- end }}
+            {{- if .Values.extraVolumeMounts3 }}
+            {{- toYaml .Values.extraVolumeMounts3 | nindent 12 }}
+            {{- end }}
+          {{- end }}
+        {{- if .Values.sidecar.enabled }}
+        - name: {{ .Values.sidecar.name }}
+          image: {{ .Values.sidecar.image }}
+          imagePullPolicy: {{ .Values.sidecar.imagePullPolicy }}
+          {{- if .Values.sidecar.command }}
+          command:
+            {{- toYaml .Values.sidecar.command | nindent 12 }}
+          {{- end }}
+          {{- if .Values.sidecar.args }}
+          args:
+            {{- toYaml .Values.sidecar.args | nindent 12 }}
+          {{- end }}
+          {{- if .Values.sidecar.env }}
+          env:
+            {{- toYaml .Values.sidecar.env | nindent 12 }}
+          {{- end }}
+          {{- if or .Values.volumeMounts .Values.extraVolumeMounts1 .Values.extraVolumeMounts2 .Values.extraVolumeMounts3 }}
+          volumeMounts:
+            {{- if .Values.volumeMounts }}
+            {{- toYaml .Values.volumeMounts | nindent 12 }}
+            {{- end }}
+            {{- if .Values.extraVolumeMounts1 }}
+            {{- toYaml .Values.extraVolumeMounts1 | nindent 12 }}
+            {{- end }}
+            {{- if .Values.extraVolumeMounts2 }}
+            {{- toYaml .Values.extraVolumeMounts2 | nindent 12 }}
+            {{- end }}
+            {{- if .Values.extraVolumeMounts3 }}
+            {{- toYaml .Values.extraVolumeMounts3 | nindent 12 }}
+            {{- end }}
+          {{- end }}
+        {{- end }}
+        {{- if or .Values.volumes .Values.extraVolumes1 .Values.extraVolumes2 .Values.extraVolumes3 }}
+      volumes:
+        {{- if .Values.volumes }}
+        {{- toYaml .Values.volumes | nindent 8 }}
+        {{- end }}
+        {{- if .Values.extraVolumes1 }}
+        {{- toYaml .Values.extraVolumes1 | nindent 8 }}
+        {{- end }}
+        {{- if .Values.extraVolumes2 }}
+        {{- toYaml .Values.extraVolumes2 | nindent 8 }}
+        {{- end }}
+        {{- if .Values.extraVolumes3 }}
+        {{- toYaml .Values.extraVolumes3 | nindent 8 }}
+        {{- end }}
+      {{- end }}
+

@@ -1,0 +1,20 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ get (index .Values.serviceMonitor.configs 0) "name" }}
+  namespace: {{ get (index .Values.serviceMonitor.configs 0) "namespace" }}
+  labels:
+    release: {{ get (index .Values.serviceMonitor.configs 0) "release" }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ get (index .Values.serviceMonitor.configs 0) "name" }}
+  endpoints:
+    - port: {{ .Values.service.name }}
+      path: {{ get (index .Values.serviceMonitor.configs 0) "path" }}
+      interval: {{ get (index .Values.serviceMonitor.configs 0) "interval" | default "15s" }}
+  namespaceSelector:
+    matchNames:
+      - {{ get (index .Values.serviceMonitor.configs 0) "namespace" }}
+  jobLabel: {{ get (index .Values.serviceMonitor.configs 0) "name" }}
+

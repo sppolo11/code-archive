@@ -1,0 +1,16 @@
+{{- if .Values.PersistentVolumeClaim.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Values.PersistentVolumeClaim.spec.volumeName }}
+  namespace: {{ .Values.namespace }}
+spec:
+  accessModes:
+    {{- toYaml .Values.PersistentVolumeClaim.spec.accessModes | nindent 4 }}
+  resources:
+    requests:
+      storage: {{ .Values.PersistentVolumeClaim.spec.resources.requests.storage }}
+  storageClassName: {{ .Values.PersistentVolumeClaim.spec.storageClassName }}
+  volumeName: {{ .Values.PersistentVolumeClaim.spec.volumeName }}
+{{- end }}
+
