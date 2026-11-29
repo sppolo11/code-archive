@@ -124,14 +124,14 @@ alertmanager:
         - channel: '#noti-alerts-channel'
           send_resolved: false
           username: 'default'
-          api_url: <SLACK_WEBHOOK_URL>cG
+          api_url: <SLACK WEBHOOK>
           text: 'defalut alarm'
     - name: 'slack-notification-warning'
       slack_configs:
         - channel: '#noti-alerts-channel'
           send_resolved: true
           username: 'warning-alert'
-          api_url: <SLACK_WEBHOOK_URL>cG
+          api_url: <SLACK WEBHOOK>
           title: '{{ .Status | toUpper }} - {{ .CommonLabels.alertname }}'
           text: >-
             {{ range .Alerts }}
@@ -151,7 +151,7 @@ alertmanager:
         - channel: '#noti-alerts-channel'
           send_resolved: true
           username: 'critical-alert'
-          api_url: <SLACK_WEBHOOK_URL>cG
+          api_url: <SLACK WEBHOOK>
           title: '{{ .Status | toUpper }} - {{ .CommonLabels.alertname }}'
           text: >-
             {{ range .Alerts }}

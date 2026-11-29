@@ -6,7 +6,7 @@ metadata:
   name: argo-rollouts-notification-secret
   namespace: argo-rollouts
 stringData:
-  slack-token: "<SLACK_TOKEN>"
+  slack-token: "<SLACK-TOKEN>""
 type: Opaque
 
 ---

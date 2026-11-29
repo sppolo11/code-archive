@@ -55,5 +55,5 @@ data:
     [OUTPUT]
         Name slack
         Match {{ include "echall-stat.fullname" . }}
-        webhook <SLACK_WEBHOOK_URL>Nw
+        webhook <SLACK WEBHOOK>
 
