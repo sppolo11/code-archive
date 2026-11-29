@@ -1,0 +1,390 @@
+// jenkinsfile
+
+// AWS CodeCommit
+pipeline {
+    agent {
+        kubernetes {
+        cloud 'kubernetes'
+        inheritFrom 'jdk8'     // ← Helm에서 정의한 PodTemplate name
+        }
+    }
+
+    environment {
+        ECR_REGISTRY = '<AWS ACCOUNT ID>.dkr.ecr.ap-northeast-2.amazonaws.com'
+    }
+
+    parameters {
+	    string(name: 'SERVICE', defaultValue: 'echall-stat')
+	    string(name: 'NAMESPACE', defaultValue: 'echall')
+	    string(name: 'SLACK_CHANNEL', defaultValue: '<#SLACH_CHANNEL>', description: 'Slack 채널명')
+	    string(name: 'SLACK_WEBHOOK', defaultValue: '<SLACK_WEBHOOK>')
+	    string(name: 'ARGO_SERVER', defaultValue: '<Argo CD URI>')
+	    string(name: 'branchName', defaultValue: 'master')
+	    string(name: 'repositoryName', defaultValue: 'echall-stat')
+	    string(name: 'commitId', defaultValue: 'default-commitId')
+	    string(name: 'user', defaultValue: 'jenkins-ci')
+    }
+
+    triggers {
+        GenericTrigger(
+            genericVariables: [
+                [key: 'repositoryName', value: '$.repositoryName'],
+		        [key: 'branchName',    value: '$.branchName'],
+		        [key: 'commitId', value: '$.commitId'],
+                [key: 'user',    value: '$.user']
+                ],
+            causeString: 'Triggered by CodeCommit Push to $repositoryName $branchName',
+            token: 'hxxxx-token2',
+            printContributedVariables: true,
+            printPostContent: true,
+            regexpFilterText: '$repositoryName $branchName',
+            regexpFilterExpression: 'echall-stat master'
+        )
+    }
+
+    stages {
+        stage('Checkout from CodeCommit') {
+            steps {
+                container('jdk8') {
+                    dir('app') {
+                        git(
+                            url: '<GIT URL>',
+                            branch: 'master',
+                            credentialsId: 'codecommit'
+                        )
+                    }
+		            dir('helm') {
+                        git(
+                            url: '<GIT URL>',
+                            branch: 'master',
+                            credentialsId: 'codecommit'
+                        )
+                    }
+                }
+            }
+        }
+
+        stage('Pre build') {
+            steps {
+                container('jdk8') {
+                    dir('app') {
+	    	            script {
+	    		            env.SERVICE = params.SERVICE
+	    		            env.NAMESPACE = params.NAMESPACE
+	    		            env.SLACK_CHANNEL = params.SLACK_CHANNEL
+	    		            env.SLACK_WEBHOOK = params.SLACK_WEBHOOK
+	    		            env.ARGO_SERVER = params.ARGO_SERVER
+	    		            env.branchName = params.branchName
+	    		            env.repositoryName = params.repositoryName
+	    		            env.user = params.user
+                            echo "💬 [DEBUG] params.commitId = '${params.commitId}'"
+	    		            echo "💬 [DEBUG] params.ref = '${params.ref}'"
+	    		  
+                            if (params.commitId == 'default-commitId') {
+                                sh "git config --global --add safe.directory '${env.WORKSPACE}/app'"
+                                def gitCommit = sh(script: 'git rev-parse HEAD', returnStdout: true).trim()
+                                env.commitId = gitCommit
+                            } else {
+                                env.commitId = params.commitId
+                            }
+	    		  
+                            env.CID =env.commitId.take(8)
+                            echo "🔍 commitId (before .take) = '${env.commitId}'"
+                            echo "🔍 CID = '${env.CID}'"
+	    		            
+                            // if (!env.user) {
+                                // def user = sh(script: "git config user.name || git log -1 --pretty=format:'%an'", returnStdout: true).trim()
+                                // env.user = user
+                            // }
+                            echo "🔹 CodeCommit repo: ${env.repositoryName}, branch: ${env.branchName}, CID: ${env.CID}, user: ${env.user}"
+                        }
+	    		        sh '''
+                        cp -ra ./config ./config_org
+                        sed -i 's&jdbc:mariadb://<Private IP>:3306&jdbc:mariadb://<Public IP>:3306&g' ./config/application-*
+                        sed -i 's&<PrivateIP>:9092&dev-kafka:9092&g' ./config/application-*
+                        echo '<Public IP>     dev-kafka' >> /etc/hosts
+	    		        '''
+                    }
+                }
+            }
+	        post {
+	            success {
+	                slackSend(
+	      	        teamDomain: 'hxxxx2024',
+	      	        color: 'good', 
+	      	        tokenCredentialId: 'slack-token',
+	      	        message: ":loudspeaker: [서비스 빌드 시작] ${env.SERVICE} (${env.branchName}), CommitId: ${env.CID} by ${env.user}"
+	      	        )
+	            }
+	      	    failure {
+	      	        slackSend(
+	      	        teamDomain: 'hxxxx2024',
+	      	        color: 'good', 
+	      	        tokenCredentialId: 'slack-token',
+	      	        message: ":helmet_with_white_cross: [서비스 빌드 실패] ${env.SERVICE} (${env.branchName}), CommitId: ${env.CID} by ${env.user}"
+	      	        )
+	      	    }
+	        }  
+	    }
+
+
+        stage('Test') {
+	        steps {
+	            container('jdk8') {
+	     	        dir('app') {
+	     	            sh ''' 
+                        mvn test 
+                        '''
+	     	        }
+                }
+            }
+	        post {
+	            success {
+	     	        slackSend(
+	     	        teamDomain: 'hxxxx2024',
+	     	        color: 'good', 
+	     	        tokenCredentialId: 'slack-token',
+	     	        message: ":building_construction: [서비스 Test 완료] ${env.SERVICE} (${env.branchName}), CommitId: ${env.CID}"
+	     	        )
+	     	    }
+	     	    failure { 
+	     	        slackSend(
+	     	        teamDomain: 'hxxxx2024',
+	     	        color: 'good', 
+	     	        tokenCredentialId: 'slack-token',
+	     	        message: ":helmet_with_white_cross: [서비스 Test 실패] ${env.SERVICE} (${env.branchName}), CommitId: ${env.CID}"
+	     	        )
+	     	    }
+	        }
+        }
+
+
+        stage('Docker Build') {
+            steps {
+                container('jdk8') {
+                    dir('app') {
+                        sh '''
+                            echo "${branchName}"
+        
+                            mv ./config/logback-spring-prod.xml ./config/logback-spring-prod.xml_org
+                            mv ./config/logback-spring-prod.xml_eks ./config/logback-spring-prod.xml
+                            mv ./config/application-prod.yml ./config/application-prod.yml_org
+                            mv ./config/application-prod.yml_eks ./config/application-prod.yml
+                            rm ./bin/run.sh
+                            mv ./bin_org/rund.sh_${branchName} ./bin/run.sh
+        
+                            cd ./Dockerfile
+        
+                            IMAGE="${ECR_REGISTRY}/${SERVICE}/master:${CID}"
+        
+                            docker build -t "${IMAGE}" -f ./Dockerfile ./../
+                            docker tag "${IMAGE}" "${ECR_REGISTRY}/${SERVICE}/master:latest"
+                        '''
+                    }
+                }
+            }
+	        post {
+	            success {
+	        	    slackSend(
+	        	    teamDomain: 'hxxxx2024',
+	        	    color: 'good', 
+	        	    tokenCredentialId: 'slack-token',
+	        	    //username: 'jenkins-pipeline',
+	        	    message: ":package: [이미지 빌드 완료] ${SERVICE} (${branchName}), CommitId: ${CID}"
+	        	    )
+	        	}
+	        	failure {
+	        	    slackSend(
+	        	    teamDomain: 'hxxxx2024',
+	        	    color: 'good', 
+	        	    tokenCredentialId: 'slack-token',
+	        	    //username: 'jenkins-pipeline',
+	        	    message: ":helmet_with_white_cross: [이미지 빌드 실패] ${SERVICE} (${branchName}), CommitId: ${CID}"
+	        	    )
+	        	}
+	        }
+        }
+
+
+        stage('Trivy Image Scan') {
+            steps {
+                container('jdk8') {
+                    sh '''
+                        IMAGE="${ECR_REGISTRY}/${SERVICE}/master:${CID}"
+        
+                        trivy image \
+                            --scanners vuln \
+                            --severity HIGH,CRITICAL \
+                            --exit-code 1 \
+                            --no-progress \
+                            "${IMAGE}"
+                    '''
+                }
+            }
+	        post {
+	            success {
+	        	    slackSend(
+	        	    teamDomain: 'hxxxx2024',
+	        	    color: 'good', 
+	        	    tokenCredentialId: 'slack-token',
+	        	    //username: 'jenkins-pipeline',
+	        	    message: ":package: [이미지 SCAN 완료] ${SERVICE} (${branchName}), CommitId: ${CID}"
+	        	    )
+	        	}
+	        	failure {
+	        	    slackSend(
+	        	    teamDomain: 'hxxxx2024',
+	        	    color: 'good', 
+	        	    tokenCredentialId: 'slack-token',
+	        	    //username: 'jenkins-pipeline',
+	        	    message: ":helmet_with_white_cross: [이미지 SCAN 실패] ${SERVICE} (${branchName}), CommitId: ${CID}"
+	        	    )
+	        	}
+	        }
+        }
+
+
+        stage('ECR Push') {
+            steps {
+                container('jdk8') {
+                    sh '''
+                        IMAGE="${ECR_REGISTRY}/${SERVICE}/master:${CID}"
+                        LATEST_IMAGE="${ECR_REGISTRY}/${SERVICE}/master:latest"
+        
+                        aws ecr get-login-password --region ap-northeast-2 |
+                            docker login --username AWS --password-stdin "${ECR_REGISTRY}"
+        
+                        docker push "${IMAGE}"
+                        docker push "${LATEST_IMAGE}"
+                    '''
+                }
+            }
+	        post {
+	            success {
+	        	    slackSend(
+	        	    teamDomain: 'hxxxx2024',
+	        	    color: 'good', 
+	        	    tokenCredentialId: 'slack-token',
+	        	    //username: 'jenkins-pipeline',
+	        	    message: ":package: [이미지 PUSH 완료] ${SERVICE} (${branchName}), CommitId: ${CID}"
+	        	    )
+	        	}
+	        	failure {
+	        	    slackSend(
+	        	    teamDomain: 'hxxxx2024',
+	        	    color: 'good', 
+	        	    tokenCredentialId: 'slack-token',
+	        	    //username: 'jenkins-pipeline',
+	        	    message: ":helmet_with_white_cross: [이미지 PUSH 실패] ${SERVICE} (${branchName}), CommitId: ${CID}"
+	        	    )
+	        	}
+	        }
+        }
+
+
+        // branchName = master
+        stage('Helm template') {
+            steps {
+                container('jdk8') {
+ 	                dir('helm') {
+ 		                withCredentials([usernamePassword(credentialsId: 'codecommit', usernameVariable: 'CODECOMMIT_USER', passwordVariable: 'CODECOMMIT_PASS')]) {
+                            sh '''
+                            git config --global user.name "${user}"
+                            git config --global user.email "${user}@hxxxx.net"
+ 		                    #git config --global --add safe.directory '${env.WORKSPACE}/helm'
+ 	                        git config --global --add safe.directory "$(pwd)"
+ 	                        echo "machine git-codecommit.ap-northeast-2.amazonaws.com login ${CODECOMMIT_USER} password ${CODECOMMIT_PASS}" > ~/.netrc
+ 	                        chmod 600 ~/.netrc
+ 	                        git config --global credential.helper store
+ 	                  
+                            curl -L https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64 -o /usr/bin/yq
+ 		                    chmod +x /usr/bin/yq
+ 	                        cd ./helm-charts/${NAMESPACE}/${SERVICE}
+ 		                    yq e '.image.tag = "'${CID}'"' -i values-custom.yaml
+                  
+ 		                    DATE=`date "+%Y-%m-%d %H:%M:%s"`
+ 		                    echo ${DATE} > helm_template.yaml
+ 		                    helm template . -f values-custom.yaml >> helm_template.yaml
+ 		                    cat helm_template.yaml
+ 	                  
+                            git add values-custom.yaml helm_template.yaml
+                            git commit -m "Update image tag to ${CID} (${SERVICE})"
+                            git push origin master
+ 		                    '''
+ 		                }
+ 	                }
+   	            }
+            }
+            post {
+                success {
+ 	                slackSend(
+ 	                teamDomain: 'hxxxx2024',
+ 	                color: 'good', 
+ 	                tokenCredentialId: 'slack-token',
+ 	                // username: 'jenkins-pipeline',
+ 	                message: ":magic_wand: [템플릿 수정 완료] ${SERVICE} (${branchName}), CommitId: ${CID}"
+ 	                )
+ 	            }
+ 	            failure {
+ 	                slackSend(
+ 	                teamDomain: 'hxxxx2024',
+ 	                color: 'good', 
+ 	                tokenCredentialId: 'slack-token',
+ 	                username: 'jenkins-pipeline',
+ 	                message: ":helmet_with_white_cross: [템플릿 수정 실패] ${SERVICE} (${branchName}), CommitId: ${CID}"
+ 	                 
+                }
+            }
+        }
+
+       // branchName = master
+        stage('Sync argoCD'){
+            steps {
+                container('jdk8') {
+        	        dir('helm') {
+        	            withCredentials([usernamePassword(credentialsId: 'argocd-login', usernameVariable: 'ARGO_USER', passwordVariable:        'ARGO_PASS')]) {
+                            sh '''				
+        		            curl -sSL -o /usr/bin/argocd https://github.com/argoproj/argo-cd/releases/latest/download/argocd-linux-amd64
+                            chmod +x /usr/bin/argocd
+                            argocd login ${ARGO_SERVER} --username ${ARGO_USER} --password ${ARGO_PASS} --grpc-web --insecure
+        		            argocd_token=$(argocd account generate-token --account admin --grpc-web)
+        		            argocd app sync "${SERVICE}" --auth-token "${argocd_token}" --server "${ARGO_SERVER}"
+        		  
+        		            if argocd app wait "${SERVICE}" --health --operation --timeout 300 --auth-token "${argocd_token}" --server "${ARGO_SERVER}"; then
+                                #curl -X POST -H 'Content-type: application/json' --data "{\"channel\": \"#${SLACK_CHANNEL}\", \"username\":        \"jenkins\", \"text\": \":white_check_mark:[템플릿 적용 완료] ${SERVICE} (${branchName}), CommitId : ${CID}\"}" ${SLACK_WEBHOOK}
+        	                    echo "Success"
+                            else
+                                STATUS=$(argocd app get "${SERVICE}" --auth-token "${argocd_token}" --server "${ARGO_SERVER}" -o json | jq -r '.status.sync.status')
+                                HEALTH=$(argocd app get "${SERVICE}" --auth-token "${argocd_token}" --server "${ARGO_SERVER}" -o json | jq -r '.status.health.status')
+                                #curl -X POST -H 'Content-type: application/json' --data "{\"channel\": \"${SLACK_CHANNEL}\", \"username\":\"jenkins\", \"text\": \":x:[템플릿 적용 실패] ${SERVICE} (${branchName}), CommitId : ${CID}, 현재 상태: ${STATUS} & ${HEALTH}\"}" ${SLACK_WEBHOOK}
+        	                    echo "Fail : ${SERVICE} - ${STATUS} ${HEALTH}"
+        			            exit 1
+                            fi
+        		            '''
+        		        }
+        	        }
+          	    }
+            }
+            post {
+                success {
+        	        slackSend(
+        	        teamDomain: 'hxxxx2024',
+        	        color: 'good', 
+        	        tokenCredentialId: 'slack-token',
+        	        //username: 'jenkins-pipeline',
+        	        message: ":package: [템플릿 적용 완료] ${SERVICE} (${branchName}), CommitId: ${CID}"
+        	        )
+        	    }
+        	    failure {
+        	         slackSend(
+        	         teamDomain: 'hxxxx2024',
+        	         color: 'good', 
+        	         tokenCredentialId: 'slack-token',
+        	         username: 'jenkins-pipeline',
+        	         message: ":helmet_with_white_cross: [템플릿 적용 실패] ${SERVICE} (${branchName}), CommitId: ${CID}"
+        	         )
+        	    }
+            }
+        }
+    }
+}
