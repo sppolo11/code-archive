@@ -1,0 +1,33 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ami-data                         # 
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  labels:
+    argocd.argoproj.io/instance: echall   #
+spec:
+  project: herit
+  source:
+    repoURL: '<GIT URL>'
+    targetRevision: master
+    path: helm-charts/echall/ami-data   # 경로 수정 필요
+    helm:
+      releaseName: ami-data
+      valueFiles:
+        - values.yaml
+        - values-custom.yaml
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: echall                          # namespace 확인
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - RespectSyncWave=true
+  ignoreDifferences:
+    - kind: Deployment
+      jsonPointers:
+        - /spec/template/metadata/annotations/rollme

@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "echall-irsa-sa.fullname" . }}-test-connection"
+  labels:
+    {{- include "echall-irsa-sa.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+spec:
+  containers:
+    - name: wget
+      image: busybox
+      command: ['wget']
+      args: ['{{ include "echall-irsa-sa.fullname" . }}:{{ .Values.service.port }}']
+  restartPolicy: Never

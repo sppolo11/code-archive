@@ -1,0 +1,20 @@
+# ami-service/templates/configmap-fluent-bit-luascripts.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "ami-service.fullname" . }}-fluent-bit-luascripts
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "ami-service.labels" . | nindent 4 }}
+data:
+  alert.lua: |
+    function add_prefix(tag, timestamp, record)
+      local path = record["file"] or ""
+      local ns = path:match("/logs/[^/]+/([^/]+)/") or "unknown-ns"
+      local app = path:match("/logs/[^/]+/[^/]+/([^/]+)/") or "unknown-app"
+      local pod_full = path:match(".*/(.-)%.log") or "unknown-pod"
+      local pod_tail = pod_full:match(".*%-([^-]+)$") or "no-id"
+      local prefix = ns .. "#" .. app .. "#" .. pod_tail .. " - "
+      record["ERROR"] = prefix .. (record["log"] or "")
+      return 1, timestamp, record
+    end

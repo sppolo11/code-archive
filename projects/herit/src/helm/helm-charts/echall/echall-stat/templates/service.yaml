@@ -1,0 +1,38 @@
+apiVersion: v1
+kind: Service
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    {{- if and .Values.serviceMonitor (hasKey .Values.serviceMonitor "enabled") .Values.serviceMonitor.enabled }}
+    prometheus.io/scrape: "true"
+    {{- if .Values.serviceMonitor.configs }}
+    {{- $path := (index .Values.serviceMonitor.configs 0).path | default .Values.serviceMonitor.defaultPath }}
+    prometheus.io/path: "{{ $path }}"
+    {{- else }}
+    prometheus.io/path: "{{ .Values.serviceMonitor.defaultPath }}"
+    {{- end }}
+    prometheus.io/port: "{{ .Values.service.port }}"
+    {{- end }}
+
+    {{- if eq .Values.service.type "LoadBalancer" }}
+    {{- range $key, $val := .Values.service.annotations }}
+    {{ $key }}: "{{ $val }}"
+    {{- end }}
+    {{- end }}
+
+  name: {{ include "echall-stat.fullname" . }}
+  labels:
+    {{- include "echall-stat.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.targetPort }}
+      {{- if .Values.service.nodePort }}
+      nodePort: {{ .Values.service.nodePort }}
+      {{- end }}
+      protocol: TCP
+      name: {{ .Values.service.name }}
+  selector:
+    {{- include "echall-stat.selectorLabels" . | nindent 4 }}
+

@@ -1,0 +1,417 @@
+# Default values for echall-stat.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+namespace: echall
+replicaCount: 1
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxSurge: 1
+    maxUnavailable: 0
+image:
+  repository: <AWS ACCOUNT ID>.dkr.ecr.ap-northeast-2.amazonaws.com
+  branch: master
+  pullPolicy: IfNotPresent
+  tag: "latest"
+imagePullSecrets: []
+nameOverride: "echall-stat"
+fullnameOverride: "echall-stat"
+terminationGracePeriodSeconds: 30
+
+#serviceAccount
+serviceAccount:
+  create: false
+  automount: true
+  name: "echall-irsa-sa"
+  annotations:
+    # pod-identity-agent
+    # eks.amazonaws.com/role-arn: arn:aws:iam::560767329952:role/echall-irsa-sa-role
+
+hostAliases:
+  - ip: <IP ADDR>
+    hostnames:
+      - "gatherex-01"
+  - ip: <IP ADDR>
+    hostnames:
+      - "gatherex-02"
+  - ip: <IP ADDR>
+    hostnames:
+      - "gatherex-03"
+
+command:
+  - /bin/bash
+  - -c
+#args: "echo '<IP ADDR>   gatherEx-01\n<IP ADDR>   gatherEx-02\n<IP ADDR>    gatherEx-03' >> /etc/hosts && exec sudo -E -u hura ./run.sh start"
+args: "exec sudo -E -u hura ./run.sh start"
+
+lifecycle:
+  postStart:
+    exec:
+      command:
+        - /bin/bash
+        - -c
+        - "echo application start! "
+  preStop:
+    exec:
+      command:
+        - /bin/bash
+        - -c
+        - "sudo -E -u hura /svc/app/echall/echall-stat/bin/rotate-and-move.sh > /logs/messages"
+
+envFrom:
+  - configMapRef:
+      name: echall-stat-cm
+  # ExternalSecrets
+  - secretRef:
+      name: aws-secret-manager
+
+env:
+  - name: pod_name
+    valueFrom:
+      fieldRef:
+        fieldPath: metadata.name
+  - name: node_name
+    valueFrom:
+      fieldRef:
+        fieldPath: spec.nodeName
+  - name: pod_ip
+    valueFrom:
+      fieldRef:
+        fieldPath: status.podIP
+#  - name: JAVA_HOME
+#    value: "/opt/java/openjdk"
+#  - name: PATH
+#    value: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/java/openjdk/bin/java"
+
+  # - name: AWS_ACCESS_KEY_ID
+    # valueFrom:
+      # secretKeyRef:
+        # name: aws-secret-manager
+        # key: AWS_ACCESS_KEY_ID
+  # - name: AWS_SECRET_ACCESS_KEY
+    # valueFrom:
+      # secretKeyRef:
+        # name: aws-secret-manager
+        # key: AWS_SECRET_ACCESS_KEY
+
+probe:
+  enabled: true
+  startupProbe:
+    httpGet:
+      path: "/echall-stat/actuator/health/readiness"
+      port: <PORT>
+    periodSeconds: 10
+    successThreshold: 1
+    failureThreshold: 30
+  readinessProbe:
+    httpGet:
+      path: "/echall-stat/actuator/health/readiness"
+      port: <PORT>
+    periodSeconds: 10
+    successThreshold: 1
+    failureThreshold: 3
+  livenessProbe:
+    httpGet:
+      path: "/echall-stat/actuator/health/liveness"
+      port: <PORT>
+    periodSeconds: 10
+    successThreshold: 1
+    failureThreshold: 6
+
+# reloader 적용 
+podAnnotations:
+  service: echall-stat
+  secret.reloader.stakater.com/reload: "aws-secret-manager"
+#  configmap.reloader.stakater.com/reload: ami-data-fluent-bit-config, ami-data-fluent-bit-luascripts
+  
+podLabels: {}
+
+podSecurityContext:
+  runAsUser: 0
+  runAsGroup: 0
+  fsGroup: 1010
+#securityContext:
+#  runAsUser: 1010
+#  runAsGroup: 1010
+
+sidecar:
+  enabled: false
+  name: filebeat
+  image: <AWS ACCOUNT ID>.dkr.ecr.ap-northeast-2.amazonaws.com/filebeat:ami-data
+  imagePullPolicy: IfNotPresent
+  ports: []
+  volumeMounts:
+    - name: logs
+      mountPath: /logs
+  command: ["filebeat", "-e", "-c", "/etc/filebeat/filebeat.yml"]
+  readinessProbe:
+    exec:
+      command: ["filebeat", "test", "config", "-c", "/etc/filebeat/filebeat.yml"]
+    initialDelaySeconds: 5
+    periodSeconds: 10
+  livenessProbe:
+    exec:
+      command: ["pgrep", "filebeat"]
+    initialDelaySeconds: 10
+    periodSeconds: 15
+  resources:
+    limits:
+      cpu: "200m"
+      memory: "200Mi"
+    requests:
+      cpu: "50m"
+      memory: "50Mi"
+  securityContext:
+    runAsUser: 0
+
+extra_sidecar:
+  enabled: false
+  name: fluent-bit
+  image: "cr.fluentbit.io/fluent/fluent-bit:4.1.0"
+  imagePullPolicy: IfNotPresent
+  command:
+    - /fluent-bit/bin/fluent-bit
+  args:
+    - --workdir=/fluent-bit/etc
+    - --config=/fluent-bit/etc/conf/fluent-bit.conf
+  ports:
+    - name: http
+      containerPort: 2020
+      protocol: TCP
+  livenessProbe:
+    httpGet:
+      path: /
+      port: http
+  readinessProbe:
+    httpGet:
+      path: /api/v1/health
+      port: http
+  securityContext:
+    runAsUser: 0
+  resources:
+    limits:
+      cpu: 200m
+      memory: 200Mi
+    requests:
+      cpu: 50m
+      memory: 50Mi
+  volumeMounts:
+    - mountPath: /logs
+      name: logs # ami-data 앱과 Filebeat와 동일한 hostPath 볼륨 공유
+    - name: fluent-bit-config
+      mountPath: /fluent-bit/etc/conf
+    - name: fluent-bit-luascripts
+      mountPath: /fluent-bit/scripts
+
+service:
+  type: ClusterIP
+  port: <PORT>
+  targetPort: <PORT>
+  name: service-port
+  nodePort: {}
+
+ingress:
+  enabled: false
+  className: alb
+  annotations:
+    alb.ingress.kubernetes.io/backend-protocol: "HTTP"
+    alb.ingress.kubernetes.io/healthcheck-protocol: "HTTP"
+    # heviton.com
+    alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:ap-northeast-2:<AWS ACCOUNT ID>:certificate/76e69b80-25ed-473b-bf04-bc552b867bd7"
+    alb.ingress.kubernetes.io/group.name: "<ALB GROUP NAME>"
+    alb.ingress.kubernetes.io/group.order: "1"
+    alb.ingress.kubernetes.io/healthcheck-path: "/api/healthcheck"
+    alb.ingress.kubernetes.io/listen-ports: "[{\"HTTPS\":<PORT>}]"
+    alb.ingress.kubernetes.io/load-balancer-name: "<ALB NAME>"
+    alb.ingress.kubernetes.io/scheme: "internet-facing"
+    # sg-0dbda9776136bc945 : eks-cluster-sg-k8s-master-1071074601
+    alb.ingress.kubernetes.io/security-groups: "<SECURITY GROUP ID>, <SECURITY GROUP ID>"
+    #alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/subnets: "<SUBNET ID>, <SUBNET ID>""
+    #alb.ingress.kubernetes.io/target-group-attributes: "stickiness.enabled=true,stickiness.lb_cookie.duration_seconds=3600"
+    alb.ingress.kubernetes.io/target-type: "ip"
+    kubernetes.io/ingress.class: "alb"
+  hosts:
+    - host: <URI>
+      paths:
+        - path: /
+          pathType: Prefix
+          backend:
+            service:
+              name: echall-stat
+              port:
+                number: <PORT>
+  tls: []
+
+resources:
+  requests:
+    memory: "2Gi"
+    cpu: "1"
+    ephemeral-storage: "20Gi"
+  limits:
+    memory: "3Gi"
+    cpu: "1"
+    ephemeral-storage: "20Gi"
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 3
+  targetCPUUtilizationPercentage: 80
+  targetMemoryUtilizationPercentage: 80
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 60
+      selectPolicy: Max
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 30
+
+volumeMounts:
+  - name: logs
+    mountPath: /logs
+  - name: external-secrets
+    mountPath: /etc/secrets
+    readOnly: true
+volumes:
+  - name: logs
+    hostPath:
+      path: /logs
+  - name: external-secrets
+    secret:
+      secretName: aws-secret-manager
+# ✨ Fluent Bit ConfigMap 볼륨 추가
+  - name: fluent-bit-config
+    configMap:
+      name: ami-data-fluent-bit-config
+# ✨ Fluent Bit Lua Scripts ConfigMap 볼륨 추가
+  - name: fluent-bit-luascripts
+    configMap:
+      name: ami-data-fluent-bit-luascripts
+    # persistentVolumeClaim:
+      # claimName: piggybank2-efs-logs-pvc
+
+# piggybank2-api-service / piggybank2-tomcat-admin / piggybank2-tomcat-appweb
+extraVolumeMounts1: []
+  # - name: web-resource
+    # mountPath: /svc/app/piggybank2/web-resource
+extraVolumes1: []
+  # - name: web-resource
+    # hostPath:
+      # path: /svc/app/piggybank2/web-resource
+extraVolumeMounts2:
+  # - name: admin-web
+    # mountPath: /svc/app/piggybank2/admin-web
+extraVolumes2: []
+  # - name: admin-web
+    # hostPath:
+      # path: /svc/app/piggybank2/admin-web
+extraVolumeMounts3: []
+  # - name: apache-admin
+    # mountPath: /svc/app/piggybank2/apache-admin
+extraVolumes3: []
+  # - name: apache-admin
+    # hostPath:
+      # path: /svc/app/piggybank2/apache-admin
+
+nodeSelector:
+  node-role: echall
+  efs-mount: disabled
+  instanceFamily: m6i
+
+tolerations: []
+  # - key: "piggybank2"
+    # value: "true"
+    # operator: "Equal"
+    # effect: "NoSchedule"
+
+affinity:
+  enabled: true
+  nodeAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+#      - weight: 1
+#        preference:
+#          matchExpressions:
+#            - key: instanceFamily
+#              operator: In
+#              values:
+#                - t3a
+#      - weight: 99
+#        preference:
+#          matchExpressions:
+#            - key: instanceFamily
+#              operator: In
+#              values:
+#                - m6i
+      - weight: 100
+        preference:
+          matchExpressions:
+            - key: zone
+              operator: In
+              values:
+                - ap-northeast-2a
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: instanceFamily
+              operator: In
+              values:
+                - m6i
+
+  podAntiAffinity:
+    # requiredDuringSchedulingIgnoredDuringExecution:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values:
+                  - echall-stat
+          topologyKey: "kubernetes.io/hostname"
+
+configMap:
+  enabled: true
+  data:
+    PROFILE: "prod"
+    JAVA_XMS: "1024M"
+    JAVA_XMX: "1024M"
+    JAVA_XX: "256m"
+
+secret:
+  enabled: false
+  aws:
+    accessKey: {}
+    secretKey: {}
+
+awsSecretName: aws-secret-manager
+awsNamespace: echall
+
+PersistentVolumeClaim:
+  enabled: false
+  spec:
+    resources:
+      requests:
+        storage: 500Gi
+    accessModes:
+      - ReadWriteMany
+    storageClassName: "efs-logs-sc"
+    volumeName: piggybank2-efs-logs-pv
+
+serviceMonitor:
+  enabled: true
+  configs:
+    - name: echall-stat
+      namespace: echall
+      release: kube-prometheus-stack
+      port: {}
+      path: /echall-stat/actuator/prometheus
+      interval: 15s
+
+pdb:
+  enabled: true
+  maxUnavailable: 0
