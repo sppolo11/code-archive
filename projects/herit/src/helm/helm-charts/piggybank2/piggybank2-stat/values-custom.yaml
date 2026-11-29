@@ -9,6 +9,7 @@ image:
   tag: "41c1efe8"
 
 rollout:
+  enabled: true
   revisionHistoryLimit: 3
   progressDeadlineSeconds: 300
   strategy:

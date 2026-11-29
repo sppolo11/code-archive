@@ -1,0 +1,20 @@
+kubectl create namespace argo-rollouts 
+kubectl apply -n argo-rollouts -f https://github.com/argoproj/argo-rollouts/releases/latest/download/install.yaml
+
+customresourcedefinition.apiextensions.k8s.io/analysisruns.argoproj.io configured
+customresourcedefinition.apiextensions.k8s.io/analysistemplates.argoproj.io configured
+customresourcedefinition.apiextensions.k8s.io/clusteranalysistemplates.argoproj.io configured
+customresourcedefinition.apiextensions.k8s.io/experiments.argoproj.io configured
+customresourcedefinition.apiextensions.k8s.io/rollouts.argoproj.io created
+serviceaccount/argo-rollouts created
+clusterrole.rbac.authorization.k8s.io/argo-rollouts unchanged
+clusterrole.rbac.authorization.k8s.io/argo-rollouts-aggregate-to-admin unchanged
+clusterrole.rbac.authorization.k8s.io/argo-rollouts-aggregate-to-edit unchanged
+clusterrole.rbac.authorization.k8s.io/argo-rollouts-aggregate-to-view unchanged
+clusterrolebinding.rbac.authorization.k8s.io/argo-rollouts unchanged
+configmap/argo-rollouts-config created
+secret/argo-rollouts-notification-secret created
+service/argo-rollouts-metrics created
+deployment.apps/argo-rollouts created
+
+

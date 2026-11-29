@@ -1,0 +1,31 @@
+version: 0.0
+os: linux
+files:
+  - source: ./build
+    destination: /svc/app/scripts
+
+file_exists_behavior: OVERWRITE
+
+permissions:
+  - object: /svc/app/scripts
+    owner: hura
+    group: hura
+    mode: 644
+    type:
+      - file
+  - object: /svc/app/scripts
+    owner: hura
+    group: hura
+    mode: 750
+    type:
+      - directory
+
+#hooks:
+#  BeforeInstall:
+#  - location: scripts/Backup.sh
+#    runas: hura
+#    timeout: 60
+        #  ApplicationStart:
+        #    - location: script/Restart.sh
+        #      runas: hura
+        #      timeout: 60

@@ -1,0 +1,66 @@
+# ---
+# Secret: Slack token
+apiVersion: v1
+kind: Secret
+metadata:
+  name: argo-rollouts-notification-secret
+  namespace: argo-rollouts
+stringData:
+  slack-token: "<SLACK_TOKEN>"
+type: Opaque
+
+---
+# ConfigMap: Notifications config
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argo-rollouts-notification-configmap
+  namespace: argo-rollouts
+data:
+  service.slack: |
+    token: $slack-token
+    username: argo-rollouts
+    icon_emoji: ":rocket:"
+  
+  trigger.on-rollout-started: |
+    - when: rollout.status == "Progressing"
+      send:
+        - rollout-started
+
+  trigger.on-rollout-completed: |
+    - when: rollout.status == "Healthy"
+      send:
+        - rollout-completed
+
+  trigger.on-rollout-failed: |
+    - when: rollout.status == "Degraded"
+      send:
+        - rollout-failed
+
+  trigger.on-rollout-paused: |
+    - when: rollout.status == "Paused"
+      send:
+        - rollout-paused
+
+  template.rollout-started: |
+    message: |
+      🚀 배포 시작!
+      {{.rollout.metadata.name}} rollout이 시작됐습니다. 준비하세요! ⚙️
+
+  template.rollout-completed: |
+    message: |
+      🎉 배포 완료!
+      {{.rollout.metadata.name}} rollout이 정상적으로 완료되었습니다. Good job! 🙌
+
+  template.rollout-failed: |
+    message: |
+      🔥 배포 실패!
+      {{.rollout.metadata.name}} rollout에서 오류가 발생했습니다.
+      자동 롤백이 실행됐을 수 있으니 확인하세요! 💥
+
+  template.rollout-paused: |
+    message: |
+      🛑 대기 중입니다!
+      {{.rollout.metadata.name}} rollout이 현재 pause 상태입니다.
+      로그와 상태를 점검해주세요. 👀
+
