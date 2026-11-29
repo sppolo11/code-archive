@@ -15,7 +15,6 @@ setup.template.settings:
   index.number_of_shards: 1
 #----------------------------- Logstash output --------------------------------
 output.logstash:
-  #hosts: ["54.180.132.47:5051"]
   hosts: ["172.31.40.133:5051"]
 #================================ Processors =====================================
 processors:

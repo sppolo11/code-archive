@@ -1,15 +1,15 @@
 # ecr login
-aws ecr get-login-password --region ap-northeast-2 | docker login --username AWS --password-stdin 560767329952.dkr.ecr.ap-northeast-2.amazonaws.com
+aws ecr get-login-password --region ap-northeast-2 | docker login --username AWS --password-stdin <AWS ACCOUNT ID>.dkr.ecr.ap-northeast-2.amazonaws.com
 
 # docker build 
-docker build -t 560767329952.dkr.ecr.ap-northeast-2.amazonaws.com/eclipse-temurin:8-20251001 . -f Dockerfile_8
+docker build -t <AWS ACCOUNT ID>.dkr.ecr.ap-northeast-2.amazonaws.com/eclipse-temurin:8-20251001 . -f Dockerfile_8
 
 # docker tag 변경
-docker tag 560767329952.dkr.ecr.ap-northeast-2.amazonaws.com/eclipse-temurin:8-20251001 560767329952.dkr.ecr.ap-northeast-2.amazonaws.com/eclipse-temurin:8-latest
+docker tag <AWS ACCOUNT ID>.dkr.ecr.ap-northeast-2.amazonaws.com/eclipse-temurin:8-20251001 <AWS ACCOUNT ID>.dkr.ecr.ap-northeast-2.amazonaws.com/eclipse-temurin:8-latest
 
 # docker push
-docker push 560767329952.dkr.ecr.ap-northeast-2.amazonaws.com/eclipse-temurin:8-20251001
-docker push 560767329952.dkr.ecr.ap-northeast-2.amazonaws.com/eclipse-temurin:8-latest
+docker push <AWS ACCOUNT ID>.dkr.ecr.ap-northeast-2.amazonaws.com/eclipse-temurin:8-20251001
+docker push <AWS ACCOUNT ID>.dkr.ecr.ap-northeast-2.amazonaws.com/eclipse-temurin:8-latest
 
 # ECR 로그인 secret
-kubectl create secret docker-registry ecr-secret --docker-server=560767329952.dkr.ecr.ap-northeast-2.amazonaws.com --docker-username=AWS --docker-password=$(aws ecr get-login-password --region ap-northeast-2) -n jenkins
+kubectl create secret docker-registry ecr-secret --docker-server=<AWS ACCOUNT ID>.dkr.ecr.ap-northeast-2.amazonaws.com --docker-username=AWS --docker-password=$(aws ecr get-login-password --region ap-northeast-2) -n jenkins

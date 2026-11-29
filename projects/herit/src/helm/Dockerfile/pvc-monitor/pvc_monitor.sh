@@ -3,7 +3,6 @@ set -euo pipefail
 
 NAMESPACES=("jenkins" "observability" "monitoring")
 THRESHOLD=70
-#SLACK_WEBHOOK_URL="<SLACK_WEBHOOK_URL>nY"
 SLACK_WEBHOOK_URL="${SLACK_WEBHOOK_URL:?Environment variable SLACK_WEBHOOK_URL is required}"
 
 MODE="${1:-daily}"

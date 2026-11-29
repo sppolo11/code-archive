@@ -57,8 +57,6 @@ loki:
       # s3: null
       endpoint: s3.amazonaws.com
       region: ap-northeast-2
-#      secretAccessKey: <REDACTED_SECRET>
-#      accessKeyId: <AWS_ACCESS_KEY_ID>
       secretAccessKey: ""
       accessKeyId: ""
       # Loki가 AWS S3 같은 Object Storage에 접근할 때 어떤 방식으로 요청에 서명할지를 지정하는 설정(v4: 최신 방식, 대부분의 경우 기본값이자 표준 , v2: 구형 방식, 거의 안 씀 (일부 오래된 S3-compatible object storage에서만 필요)
