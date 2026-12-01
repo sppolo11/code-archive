@@ -1,0 +1,153 @@
+.deploy_template:
+  stage: deploy
+
+  interruptible: false
+
+  resource_group: "${CI_PROJECT_NAMESPACE}/${CI_COMMIT_REF_NAME}"
+
+  variables:
+    APP_DIR: "/srv/${CI_PROJECT_NAMESPACE}/app/${SERVICE}"
+    DEPLOY_ENV: "${CI_COMMIT_REF_SLUG}"
+    IMAGE_TAG: "${COMMIT_TAG}"
+    ANSIBLE_HOST_KEY_CHECKING: "False"
+    SERVICE: "${TYPE}-accounting"
+
+  environment:
+    name: "${SERVICE}/${CI_COMMIT_REF_NAME}"
+
+  before_script:
+    - envsubst < ./docker-compose/${TYPE}/.env.example > .env
+
+  script:
+    - ansible-playbook -i cicd/ansible/inventory/hosts.yml "cicd/ansible/deploy.yml" -l "${DEPLOY_ENV}-${SERVICE}"
+
+
+################################
+
+deploy-backend-accounting-develop:
+  extends: .deploy_template
+
+  tags:
+    - shell
+
+  variables:
+    TYPE: "backend"
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+      changes:
+        - backend/**/*
+        - docker-compose/backend/**/*
+        - cicd/ansible/**/*
+        - cicd/.gitlab-ci-*.yml
+        - cicd/.gitlab-ci/**/*
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == "develop"'
+
+
+
+deploy-backend-accounting-stg:
+  extends: .deploy_template
+
+  tags:
+    - cloud-shell
+
+  variables:
+    TYPE: "backend"
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "stg"'
+      changes:
+        - backend/**/*
+        - docker-compose/backend/**/*
+        - cicd/ansible/**/*
+        - cicd/.gitlab-ci-*.yml
+        - cicd/.gitlab-ci/**/*
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == "stg"'
+
+
+
+
+deploy-backend-accounting-main:
+  extends: .deploy_template
+
+  tags:
+    - cloud-shell
+
+  variables:
+    TYPE: "backend"
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - backend/**/*
+        - docker-compose/backend/**/*
+        - cicd/ansible/**/*
+        - cicd/.gitlab-ci-*.yml
+        - cicd/.gitlab-ci/**/*
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == "main"'
+
+
+
+##### frontend develop #####
+deploy-frontend-accounting-develop:
+  extends: .deploy_template
+
+  tags:
+    - shell
+
+  variables:
+    TYPE: "frontend"
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+      changes:
+        - frontend/**/*
+        - docker-compose/frontend/**/*
+        - cicd/ansible/**/*
+        - cicd/.gitlab-ci-*.yml
+        - cicd/.gitlab-ci/**/*
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == "develop"'
+
+
+
+##### frontend stg #####
+deploy-frontend-accounting-stg:
+  extends: .deploy_template
+
+  tags:
+    - cloud-shell
+
+  variables:
+    TYPE: "frontend"
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "stg"'
+      changes:
+        - frontend/**/*
+        - docker-compose/frontend/**/*
+        - cicd/ansible/**/*
+        - cicd/.gitlab-ci-*.yml
+        - cicd/.gitlab-ci/**/*
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == "stg"'
+    
+    
+
+##### frontend main #####
+deploy-frontend-accounting-main:
+  extends: .deploy_template
+
+  tags:
+    - cloud-shell
+
+  variables:
+    TYPE: "frontend"
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - frontend/**/*
+        - docker-compose/frontend/**/*
+        - cicd/ansible/**/*
+        - cicd/.gitlab-ci-*.yml
+        - cicd/.gitlab-ci/**/*
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == "main"'

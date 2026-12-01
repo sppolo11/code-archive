@@ -1,0 +1,2 @@
+# 대상 서버에서 실제 배포 작업할 USER ID (docker 그룹 멤버여야 함)
+become_user: "appuser"

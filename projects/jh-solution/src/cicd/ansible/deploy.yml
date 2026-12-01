@@ -1,0 +1,115 @@
+---
+- name: Deploy backend stack with Docker Compose
+  hosts: all
+  become: true
+  become_user: appuser
+  gather_facts: false
+  serial: 1
+
+  vars:
+    app_dir: "{{ lookup('env', 'APP_DIR') }}"
+    deploy_env: "{{ lookup('env', 'DEPLOY_ENV') }}"
+    image_tag: "{{ lookup('env', 'IMAGE_TAG') }}"
+
+    ci_registry: "{{ lookup('env', 'CI_REGISTRY') }}"
+    ci_registry_user: "{{ lookup('env', 'CI_REGISTRY_USER') }}"
+    ci_registry_password: "{{ lookup('env', 'CI_REGISTRY_PASSWORD') }}"
+
+    service: "{{ lookup('env', 'SERVICE') }}"
+    type: "{{ lookup('env', 'TYPE') }}"
+    
+    source_dir: "{{ lookup('env', 'CI_PROJECT_DIR') }}"
+
+  tasks:
+    - name: Check required variables
+      assert:
+        that:
+          - app_dir | length > 0
+          - service | length > 0
+          - image_tag | length > 0
+          - deploy_env | length > 0
+          - ci_registry | length > 0
+          - ci_registry_user | length > 0
+          - ci_registry_password | length > 0
+          - source_dir | length > 0
+        fail_msg: "Required deployment variables are missing."
+
+    - name: Ensure suwon-net network exists
+      become_user: "{{ become_user }}"
+      shell: "docker network inspect suwon-net >/dev/null 2>&1 || docker network create suwon-net"
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: Ensure app directory exists
+      ansible.builtin.file:
+        path: "{{ app_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Copy environment file
+      become_user: "{{ become_user }}"
+      ansible.builtin.copy:
+        src: "{{ source_dir }}/.env"
+        dest: "{{ app_dir }}/.env"
+        mode: "0600"
+      register: env_copy
+
+    - name: Copy docker-compose.yml
+      become_user: "{{ become_user }}"
+      ansible.builtin.copy:
+        src: "{{ source_dir }}/docker-compose/{{ type }}/docker-compose.{{ deploy_env }}.yml"
+        dest: "{{ app_dir }}/docker-compose.yml"
+        mode: "0644"
+  
+    - name: Login to container registry
+      become: true
+      become_user: "{{ become_user }}"
+      shell: |
+        echo "{{ ci_registry_password }}" | docker login "{{ ci_registry }}" -u "{{ ci_registry_user }}" --password-stdin
+      args:
+        executable: /bin/bash
+      no_log: true
+      changed_when: false
+
+    - name: Pull image
+      become: true
+      become_user: "{{ become_user }}"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - pull
+          - --policy
+          - always
+      args:
+        chdir: "{{ app_dir }}"
+      environment:
+        CI_REGISTRY_IMAGE: "{{ lookup('env', 'CI_REGISTRY_IMAGE') }}"
+        DEPLOY_ENV: "{{ deploy_env }}"
+        IMAGE_TAG: "{{ image_tag }}"
+      register: compose_pull
+      retries: 3
+      delay: 5
+      until: compose_pull.rc == 0
+      changed_when: true
+
+    - name: docker compose up
+      become: true
+      become_user: "{{ become_user }}"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - up
+          - -d
+          - --force-recreate
+          - --remove-orphans
+      args:
+        chdir: "{{ app_dir }}"
+      environment:
+        CI_REGISTRY_IMAGE: "{{ lookup('env', 'CI_REGISTRY_IMAGE') }}"
+        DEPLOY_ENV: "{{ deploy_env }}"
+        IMAGE_TAG: "{{ image_tag }}"
+      register: compose_up
+      changed_when: true

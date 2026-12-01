@@ -1,0 +1,85 @@
+.rollback_service_template:
+  stage: rollback
+
+  tags:
+    - shell
+
+  interruptible: false
+
+  variables:
+    DEPLOY_ENV: "${CI_COMMIT_REF_SLUG}"
+    TARGET_IMAGE_TAG: ""
+    ANSIBLE_HOST_KEY_CHECKING: "False"
+
+    APP_DIR: "/srv/${CI_PROJECT_NAMESPACE}/app/${SERVICE}"
+
+    REGISTRY: "${CI_REGISTRY}"
+    REGISTRY_USER: "${CI_REGISTRY_USER}"
+    REGISTRY_PASSWORD: "${CI_REGISTRY_PASSWORD}"
+    REGISTRY_IMAGE: "${REGISTRY}/${CI_PROJECT_PATH}"
+    SERVICE: "${TYPE}-accounting"
+
+  resource_group: "${CI_COMMIT_BRANCH}-${SERVICE}"
+
+  environment:
+    name: "${CI_COMMIT_BRANCH}/${SERVICE}"
+
+  before_script:
+    - |
+      set -eu
+
+      if [ -z "${TARGET_IMAGE_TAG}" ]; then
+        echo "ERROR: TARGET_IMAGE_TAG is required."
+        echo "Example: TARGET_IMAGE_TAG=76d78339"
+        exit 1
+      fi
+
+      case "${TARGET_IMAGE_TAG}" in
+        *[!A-Za-z0-9._-]*)
+          echo "ERROR: TARGET_IMAGE_TAG contains invalid characters."
+          exit 1
+          ;;
+      esac
+
+    - |
+      echo "=================================================="
+      echo "Deploy env  : ${DEPLOY_ENV}"
+      echo "TYPE"   : ${TYPE}"
+      echo "Service : ${SERVICE}"
+      echo "Image tag   : ${TARGET_IMAGE_TAG}"
+      echo "App dir     : ${APP_DIR}"
+      echo "=================================================="
+
+  script:
+    - >
+      ansible-playbook
+      -i ansible/inventory/hosts.yml
+      ansible/rollback.yml
+      -l "${DEPLOY_ENV}-${TYPE}"
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+      when: manual
+      allow_failure: false
+
+    - if: '$CI_COMMIT_BRANCH == "stg"'
+      when: manual
+      allow_failure: false
+
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: manual
+      allow_failure: false
+    - when: never
+
+
+rollback-backend-service:
+  extends: .rollback_service_template
+  variables:
+    TYPE: "backend"
+
+
+rollback-frontend-service:
+  extends: .rollback_service_template
+  variables:
+    TYPE: "frontend"
+

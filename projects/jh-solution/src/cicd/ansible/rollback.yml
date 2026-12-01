@@ -1,0 +1,212 @@
+---
+- name: Rollback Docker Compose service
+  hosts: all
+  gather_facts: false
+  serial: 1
+
+  vars:
+
+    app_dir: "{{ lookup('env', 'APP_DIR') }}"
+    deploy_env: "{{ lookup('env', 'DEPLOY_ENV') }}"
+    service: "{{ lookup('env', 'SERVICE') }}"
+    type: "{{ lookup('env', 'TYPE') }}"
+    target_image_tag: "{{ lookup('env', 'TARGET_IMAGE_TAG') }}"
+
+    registry: "{{ lookup('env', 'REGISTRY') }}"
+    registry_image: "{{ lookup('env', 'REGISTRY_IMAGE') }}"
+    registry_user: "{{ lookup('env', 'REGISTRY_USER') }}"
+    registry_password: "{{ lookup('env', 'REGISTRY_PASSWORD') }}"
+
+  tasks:
+
+    ##########################################################################
+    # Validate
+    ##########################################################################
+
+    - name: Validate required variables
+      ansible.builtin.assert:
+        that:
+          - app_dir | length > 0
+          - deploy_type | length > 0
+          - deploy_env | length > 0
+          - service | length > 0
+          - target_image_tag | length > 0
+          - registry | length > 0
+          - registry_image | length > 0
+          - registry_user | length > 0
+          - registry_password | length > 0
+        fail_msg: "Required rollback variables are missing."
+
+    - name: Show rollback information
+      ansible.builtin.debug:
+        msg:
+          - "Deploy environment : {{ deploy_env }}"
+          - "Deploy type        : {{ deploy_type }}"
+          - "Application dir    : {{ app_dir }}"
+          - "Service            : {{ service }}"
+          - "Target image tag   : {{ target_image_tag }}"
+          - "Target image       : {{ registry_image }}/{{ service }}/{{ deploy_env }}:{{ target_image_tag }}"
+
+    - name: Check application directory
+      ansible.builtin.stat:
+        path: "{{ app_dir }}"
+      register: rollback_app_dir
+
+    - name: Fail when application directory does not exist
+      ansible.builtin.assert:
+        that:
+          - rollback_app_dir.stat.exists
+          - rollback_app_dir.stat.isdir
+        fail_msg: "Application directory does not exist: {{ app_dir }}"
+
+    - name: Check Docker Compose file
+      ansible.builtin.stat:
+        path: "{{ app_dir }}/docker-compose.yml"
+      register: rollback_compose_file
+
+    - name: Fail when Docker Compose file does not exist
+      ansible.builtin.assert:
+        that:
+          - rollback_compose_file.stat.exists
+          - rollback_compose_file.stat.isreg
+        fail_msg: "Docker Compose file does not exist: {{ app_dir }}/docker-compose.yml"
+
+    ##########################################################################
+    # Docker Login
+    ##########################################################################
+
+    - name: Login to container registry
+      become: true
+      become_user: "{{ become_user }}"
+      ansible.builtin.shell: |
+        echo "{{ registry_password }}" |
+        docker login "{{ registry }}" \
+          -u "{{ registry_user }}" \
+          --password-stdin
+      args:
+        executable: /bin/bash
+      no_log: true
+      changed_when: false
+
+    ##########################################################################
+    # Compose Validation
+    ##########################################################################
+
+    - name: Read Docker Compose services
+      become: true
+      become_user: "{{ become_user }}"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - config
+          - --services
+      args:
+        chdir: "{{ app_dir }}"
+      environment:
+        CI_REGISTRY_IMAGE: "{{ registry_image }}"
+        DEPLOY_ENV: "{{ deploy_env }}"
+        IMAGE_TAG: "{{ target_image_tag }}"
+      register: compose_services
+      changed_when: false
+
+    - name: Verify service exists in Compose
+      ansible.builtin.assert:
+        that:
+          - service in compose_services.stdout_lines
+        fail_msg: |
+          '{{ service }}' is not defined in {{ app_dir }}/docker-compose.yml.
+
+          Available services:
+          {{ compose_services.stdout_lines | join(', ') }}
+
+    - name: Validate Docker Compose configuration
+      become: true
+      become_user: "{{ become_user }}"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - config
+          - --quiet
+      args:
+        chdir: "{{ app_dir }}"
+      environment:
+        CI_REGISTRY_IMAGE: "{{ registry_image }}"
+        DEPLOY_ENV: "{{ deploy_env }}"
+        IMAGE_TAG: "{{ target_image_tag }}"
+      changed_when: false
+
+    ##########################################################################
+    # Pull rollback image
+    ##########################################################################
+
+    - name: Pull target rollback image
+      become: true
+      become_user: "{{ become_user }}"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - pull
+          - --policy
+          - always
+          - "{{ service }}"
+      args:
+        chdir: "{{ app_dir }}"
+      environment:
+        CI_REGISTRY_IMAGE: "{{ registry_image }}"
+        DEPLOY_ENV: "{{ deploy_env }}"
+        IMAGE_TAG: "{{ target_image_tag }}"
+      register: compose_pull
+      changed_when: true
+
+
+    ##########################################################################
+    # Rollback
+    ##########################################################################
+
+    - name: Recreate selected service with rollback image
+      become: true
+      become_user: "{{ become_user }}"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - up
+          - -d
+          - --no-deps
+          - --force-recreate
+          - "{{ service }}"
+      args:
+        chdir: "{{ app_dir }}"
+      environment:
+        CI_REGISTRY_IMAGE: "{{ registry_image }}"
+        DEPLOY_ENV: "{{ deploy_env }}"
+        IMAGE_TAG: "{{ target_image_tag }}"
+      register: compose_up
+      changed_when: true
+
+    - name: Show running service
+      become: true
+      become_user: "{{ become_user }}"
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - ps
+          - "{{ service }}"
+      args:
+        chdir: "{{ app_dir }}"
+      environment:
+        CI_REGISTRY_IMAGE: "{{ registry_image }}"
+        DEPLOY_ENV: "{{ deploy_env }}"
+        IMAGE_TAG: "{{ target_image_tag }}"
+      register: compose_ps
+      changed_when: false
+
+    - name: Print rollback result
+      ansible.builtin.debug:
+        msg:
+          - "{{ compose_up.stdout | default('') }}"
+          - "{{ compose_ps.stdout | default('') }}"

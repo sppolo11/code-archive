@@ -1,0 +1,5 @@
+# 대상 서버에서 실제 배포 작업할 USER ID (docker 그룹 멤버여야 함)
+ansible_user: "appuser"
+become_user: "appuser"
+ansible_port: "10022"
+ansible_ssh_private_key_file: "~/.ssh/deploy_key"

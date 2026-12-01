@@ -1,0 +1,51 @@
+.image_scan_template:
+  stage: image-scan
+  tags:
+    - cloud-docker
+  image:
+    name: aquasec/trivy:latest
+    entrypoint: [""]
+  variables:
+    IMAGE: "${CI_REGISTRY_IMAGE}/${TYPE}/${CI_COMMIT_REF_SLUG}"
+  script:
+    - |
+      trivy image \
+        --username "${CI_REGISTRY_USER}" \
+        --password "${CI_REGISTRY_PASSWORD}" \
+        --exit-code 1 \
+        --severity CRITICAL \
+        "${IMAGE}:${SCAN_TAG}"
+
+
+image-scan-backend-accounting:
+  extends: .image_scan_template
+  variables:
+    TYPE: "backend"
+    SERVICE: "backend-accounting"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "stg"'
+      changes:
+        - backend/**/*
+        - docker-compose/backend/**/*
+        - cicd/ansible/**/*
+        - cicd/.gitlab-ci-*.yml
+        - cicd/.gitlab-ci/**/*
+    - if: '$CI_PIPELINE_SOURCE == "web" && ($CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "stg")'
+    - when: never
+
+
+image-scan-frontend-accounting:
+  extends: .image_scan_template
+  variables:
+    TYPE: "frontend"
+    SERVICE: "frontend-accounting"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "stg"'
+      changes:
+        - backend/**/*
+        - docker-compose/backend/**/*
+        - cicd/ansible/**/*
+        - cicd/.gitlab-ci-*.yml
+        - cicd/.gitlab-ci/**/*
+    - if: '$CI_PIPELINE_SOURCE == "web" && ($CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "stg")'
+    - when: never

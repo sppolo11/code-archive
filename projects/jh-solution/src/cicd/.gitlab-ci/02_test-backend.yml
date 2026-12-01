@@ -1,0 +1,149 @@
+.test-backend-template:
+  stage: test
+  image: gradle:8.12-jdk17-alpine
+
+  variables:
+    GRADLE_USER_HOME: "${CI_PROJECT_DIR}/.gradle"
+
+  cache:
+    key:
+      files:
+        - backend/build.gradle
+    paths:
+      - .gradle/caches/
+    policy: pull-push
+
+  before_script:
+    - cd backend
+    - gradle --version
+
+  script:
+    - gradle test --no-daemon
+
+  artifacts:
+    when: always
+    reports:
+      junit:
+        - backend/**/build/test-results/test/TEST-*.xml
+    paths:
+      - backend/**/build/reports/tests/test/
+    expire_in: 1 week
+
+  retry: 1
+
+
+test-backend-develop:
+  extends: .test-backend-template
+  tags:
+    - docker
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+      changes:
+        - backend/**/*
+        - .gitlab-ci-*.yml
+        - .gitlab-ci/**/*
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == "develop"'
+
+
+test-backend-stg:
+  extends: .test-backend-template
+  tags:
+    - cloud-docker
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "stg"'
+      changes:
+        - backend/**/*
+        - .gitlab-ci-*.yml
+        - .gitlab-ci/**/*
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == "stg"'
+
+
+test-backend-main:
+  extends: .test-backend-template
+  tags:
+    - cloud-docker
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - backend/**/*
+        - .gitlab-ci-*.yml
+        - .gitlab-ci/**/*
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == "main"'
+
+
+
+
+##################
+
+.sonarqube-check-back-template:
+  stage: quality
+  image: eclipse-temurin:17-jdk
+
+  variables:
+    SONAR_ARGS: >
+      -Dsonar.projectKey=${CI_PROJECT_NAME}-backend
+      -Dsonar.projectName=${CI_PROJECT_NAME}-backend
+      -Dsonar.host.url=${SONAR_HOST_URL}
+      -Dsonar.token=${SONAR_TOKEN}
+    GIT_DEPTH: "0"
+    GRADLE_USER_HOME: "${CI_PROJECT_DIR}/.gradle"
+    SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"
+
+  cache:
+    key: "gradle-${CI_PROJECT_NAME}-${CI_COMMIT_REF_SLUG}-v1"
+    paths:
+      - .sonar/cache
+      - .gradle/caches
+      - .gradle/wrapper
+
+  before_script:
+    - test -n "${SONAR_HOST_URL}"
+    - cd backend
+    - chmod u+x ./gradlew
+
+  script:
+    - ./gradlew build sonar --no-daemon ${SONAR_ARGS}
+
+  retry: 1
+
+
+sonarqube-check-back-develop:
+  extends: .sonarqube-check-back-template
+  tags:
+    - docker
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+      changes:
+        - backend/**/*
+        - .gitlab-ci-*.yml
+        - .gitlab-ci/**/*
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == "develop"'
+
+
+sonarqube-check-back-stg:
+  extends: .sonarqube-check-back-template
+  tags:
+    - cloud-docker
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "stg"'
+      changes:
+        - backend/**/*
+        - .gitlab-ci-*.yml
+        - .gitlab-ci/**/*
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == "stg"'
+
+
+sonarqube-check-back-main:
+  extends: .sonarqube-check-back-template
+  tags:
+    - cloud-docker
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - backend/**/*
+        - .gitlab-ci-*.yml
+        - .gitlab-ci/**/*
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == "main"'

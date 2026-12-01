@@ -1,0 +1,62 @@
+.promote_template:
+  stage: promote
+  tags:
+    - cloud-docker
+  image: docker:29.9.2-cli
+  services:
+    - name: docker:29.9.2-dind
+      alias: docker
+      command:
+        - "--tls=false"
+  variables:
+    DOCKER_HOST: "tcp://docker:2375"
+    DOCKER_TLS_CERTDIR: ""
+    IMAGE: "${CI_REGISTRY_IMAGE}/${TYPE}/${CI_COMMIT_REF_SLUG}"
+  script:
+    - echo "${CI_REGISTRY_PASSWORD}" | docker login "${CI_REGISTRY}" -u "${CI_REGISTRY_USER}" --password-stdin
+    - docker pull "${IMAGE}:${SCAN_TAG}"
+    - docker tag "${IMAGE}:${SCAN_TAG}" "${IMAGE}:${COMMIT_TAG}"
+    - docker tag "${IMAGE}:${SCAN_TAG}" "${IMAGE}:latest"
+    - docker push "${IMAGE}:${COMMIT_TAG}"
+    - docker push "${IMAGE}:latest"
+  retry:
+    max: 2
+    when:
+      - unknown_failure
+      - runner_system_failure
+      - stuck_or_timeout_failure
+
+
+promote-backend-accounting:
+  extends: .promote_template
+  variables:
+    SERVICE: "backend-accounting"
+    TYPE: "backend"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "stg"'
+      changes:
+        - backend/**/*
+        - docker-compose/backend/**/*
+        - cicd/ansible/**/*
+        - cicd/.gitlab-ci-*.yml
+        - cicd/.gitlab-ci/**/*
+    - if: '$CI_PIPELINE_SOURCE == "web" && ($CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "stg")'
+    - when: never
+
+
+promote-frontend-accounting:
+  extends: .promote_template
+  variables:
+    SERVICE: "frontend-accounting"
+    TYPE: "frontend"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "stg"'
+      changes:
+        - frontend/**/*
+        - docker-compose/frontend/**/*
+        - cicd/ansible/**/*
+        - cicd/.gitlab-ci-*.yml
+        - cicd/.gitlab-ci/**/*
+    - if: '$CI_PIPELINE_SOURCE == "web" && ($CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "stg")'
+    - when: never
+

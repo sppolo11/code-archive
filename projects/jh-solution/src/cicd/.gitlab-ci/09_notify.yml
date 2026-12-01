@@ -1,0 +1,123 @@
+# Pipeline failure notification (Google Chat Incoming Webhook)
+notify-pipeline-failure:
+  stage: notify
+
+  tags:
+    - shell
+
+  interruptible: false
+  allow_failure: true
+  when: on_failure
+
+  script:
+    - |
+      set -eu
+
+      if [ -z "${GOOGLE_CHAT_WEBHOOK_URL:-}" ]; then
+        echo "WARN: GOOGLE_CHAT_WEBHOOK_URL is not configured. Notification skipped."
+        exit 0
+      fi
+
+      python3 - <<'PY'
+      import json
+      import os
+      import urllib.error
+      import urllib.request
+
+      api_url = os.getenv("CI_API_V4_URL", "")
+      project_id = os.getenv("CI_PROJECT_ID", "")
+      pipeline_id = os.getenv("CI_PIPELINE_ID", "")
+      job_token = os.getenv("CI_JOB_TOKEN", "")
+
+      failed_jobs = []
+      if api_url and project_id and pipeline_id and job_token:
+          jobs_url = (
+              f"{api_url}/projects/{project_id}/pipelines/"
+              f"{pipeline_id}/jobs?scope[]=failed&per_page=100"
+          )
+          request = urllib.request.Request(
+              jobs_url,
+              headers={"JOB-TOKEN": job_token},
+          )
+
+          try:
+              with urllib.request.urlopen(request, timeout=10) as response:
+                  jobs = json.load(response)
+                  failed_jobs = [
+                      {
+                          "name": job.get("name", "unknown"),
+                          "stage": job.get("stage", "unknown"),
+                          "url": job.get("web_url", ""),
+                      }
+                      for job in jobs
+                      if job.get("status") == "failed"
+                      and job.get("name") != "notify-pipeline-failure"
+                  ]
+          except (urllib.error.URLError, urllib.error.HTTPError, ValueError) as error:
+              print(
+                  f"WARN: Failed to query GitLab failed jobs: {error}",
+                  flush=True,
+              )
+
+      site = os.getenv("PIPELINE_SITE", os.getenv("CI_SERVER_HOST", "GitLab"))
+      project = os.getenv("CI_PROJECT_PATH", "unknown")
+      ref_name = os.getenv("CI_COMMIT_REF_NAME", "unknown")
+      sha = os.getenv("CI_COMMIT_SHORT_SHA", "unknown")
+      commit_title = os.getenv("CI_COMMIT_TITLE", "")
+      source = os.getenv("CI_PIPELINE_SOURCE", "unknown")
+      user = os.getenv("GITLAB_USER_NAME", "unknown")
+      pipeline_url = os.getenv("CI_PIPELINE_URL", "")
+
+      lines = [
+          f"🚨 *[{site}] GitLab Pipeline 실패*",
+          "",
+          f"*프로젝트:* {project}",
+          f"*브랜치/태그:* {ref_name}",
+          f"*커밋:* {sha}",
+      ]
+
+      if commit_title:
+          lines.append(f"*커밋 메시지:* {commit_title}")
+
+      lines.extend([
+          f"*실행 방식:* {source}",
+          f"*실행자:* {user}",
+      ])
+
+      if failed_jobs:
+          lines.extend(["", "*실패 Job:* "])
+          for job in failed_jobs[:10]:
+              detail = f"• `{job['stage']}` / `{job['name']}`"
+              if job["url"]:
+                  detail += f"\n  {job['url']}"
+              lines.append(detail)
+
+          if len(failed_jobs) > 10:
+              lines.append(f"• 외 {len(failed_jobs) - 10}개")
+      else:
+          lines.extend([
+              "",
+              "*실패 Job:* GitLab API 조회 불가 — 파이프라인 링크에서 확인",
+          ])
+
+      if pipeline_url:
+          lines.extend(["", f"🔗 *파이프라인:* {pipeline_url}"])
+
+      payload_path = "/tmp/google-chat-payload.json"
+      with open(payload_path, "w", encoding="utf-8") as file:
+          json.dump(
+              {"text": "\n".join(lines)},
+              file,
+              ensure_ascii=False,
+          )
+      PY
+
+      curl --fail --silent --show-error \
+        --connect-timeout 10 \
+        --max-time 20 \
+        --retry 2 \
+        --retry-delay 2 \
+        -X POST \
+        -H "Content-Type: application/json; charset=UTF-8" \
+        --data-binary @/tmp/google-chat-payload.json \
+        "${GOOGLE_CHAT_WEBHOOK_URL}"

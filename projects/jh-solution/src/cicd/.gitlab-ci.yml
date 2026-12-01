@@ -1,0 +1,11 @@
+include:
+  - local: "cicd/.gitlab-ci/01_common.yml"
+  - local: "cicd/.gitlab-ci/02_test-backend.yml"
+  - local: "cicd/.gitlab-ci/03_test-frontend.yml"
+  - local: "cicd/.gitlab-ci/04_secret-scan.yml"
+  - local: "cicd/.gitlab-ci/05_build.yml"
+  - local: "cicd/.gitlab-ci/06_image-scan.yml"
+  - local: "cicd/.gitlab-ci/07_promote.yml"
+  - local: "cicd/.gitlab-ci/08_deploy.yml"
+  - local: "cicd/.gitlab-ci/09_notify.yml"
+  - local: "cicd/.gitlab-ci/10_rollback.yml"
