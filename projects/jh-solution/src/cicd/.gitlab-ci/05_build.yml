@@ -20,15 +20,32 @@
     - docker buildx create --use --name gitlab-builder
     - docker buildx inspect --bootstrap
 
+  retry:
+    max: 2
+    when:
+      - unknown_failure
+      - runner_system_failure
+      - stuck_or_timeout_failure
+  allow_failure: false
+
+
+build-backend-accounting-develop:
+  extends: .build_template
+  tags:
+    - docker
+  environment:
+    name: "$CI_COMMIT_REF_NAME"
+    action: prepare
+  variables:
+    TYPE: "backend"
+    SERVICE: "backend-accounting"
+
   script:
     - |
       echo "SERVICE=${SERVICE}"
       echo "TYPE=${TYPE}"
       echo "DOCKERFILE=${DOCKERFILE}"
       echo "CI_PROJECT_DIR=${CI_PROJECT_DIR}"
-      pwd
-      test -f "${DOCKERFILE}" || exit 1
-      ls -la "${TYPE}"
       docker buildx build \
         -f "${DOCKERFILE}" \
         --platform "linux/amd64" \
@@ -42,13 +59,20 @@
     
     - docker buildx imagetools inspect "${IMAGE}:${IMAGE_TAG}"    
 
-  retry:
-    max: 2
-    when:
-      - unknown_failure
-      - runner_system_failure
-      - stuck_or_timeout_failure
-  allow_failure: false
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == "develop"'
+      variables:
+        IMAGE_TAG: "$COMMIT_TAG"
+        
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+      changes:
+        - backend/**/*
+        - docker-compose/backend/**/*
+        - cicd/ansible/**/*
+        - cicd/.gitlab-ci-*.yml
+        - cicd/.gitlab-ci/**/*
+      variables: 
+        IMAGE_TAG: "$COMMIT_TAG"
 
 
 build-backend-accounting:
@@ -62,24 +86,28 @@ build-backend-accounting:
     TYPE: "backend"
     SERVICE: "backend-accounting"
 
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == "develop"'
-      variables:
-        IMAGE_TAG: "$COMMIT_TAG"
+  script:
+    - |
+      echo "SERVICE=${SERVICE}"
+      echo "TYPE=${TYPE}"
+      echo "DOCKERFILE=${DOCKERFILE}"
+      echo "CI_PROJECT_DIR=${CI_PROJECT_DIR}"
+      docker buildx build \
+        -f "${DOCKERFILE}" \
+        --platform "linux/amd64" \
+        --provenance=false \
+        --cache-from "type=registry,ref=${IMAGE}:buildcache" \
+        --cache-to "type=registry,ref=${IMAGE}:buildcache,mode=min" \
+        --tag "${IMAGE}:${IMAGE_TAG}" \
+        --push \
+        "${TYPE}"
     
+    - docker buildx imagetools inspect "${IMAGE}:${IMAGE_TAG}"      
+
+  rules:
     - if: '$CI_PIPELINE_SOURCE == "web" && ($CI_COMMIT_BRANCH == "stg" || $CI_COMMIT_BRANCH == "main")'
       variables:
         IMAGE_TAG: "$SCAN_TAG"
-        
-    - if: '$CI_COMMIT_BRANCH == "develop"'
-      changes:
-        - backend/**/*
-        - docker-compose/backend/**/*
-        - cicd/ansible/**/*
-        - cicd/.gitlab-ci-*.yml
-        - cicd/.gitlab-ci/**/*
-      variables: 
-        IMAGE_TAG: "$COMMIT_TAG"
 
     - if: '$CI_COMMIT_BRANCH == "stg" || $CI_COMMIT_BRANCH == "main"'
       changes:
@@ -93,6 +121,52 @@ build-backend-accounting:
         
         
 ######################################################################################################
+
+
+build-frontend-accounting-develop:
+  extends: .build_template
+  tags:
+    - docker
+  environment:
+    name: "$CI_COMMIT_REF_NAME"
+    action: prepare
+  variables:
+    TYPE: "frontend"
+    SERVICE: "frontend-accounting"
+
+  script:
+    - |
+      echo "SERVICE=${SERVICE}"
+      echo "TYPE=${TYPE}"
+      echo "DOCKERFILE=${DOCKERFILE}"
+      echo "CI_PROJECT_DIR=${CI_PROJECT_DIR}"
+      docker buildx build \
+        -f "${DOCKERFILE}" \
+        --platform "linux/amd64" \
+        --provenance=false \
+        --cache-from "type=registry,ref=${IMAGE}:buildcache" \
+        --cache-to "type=registry,ref=${IMAGE}:buildcache,mode=min" \
+        --tag "${IMAGE}:${IMAGE_TAG}" \
+        --tag "${IMAGE}:latest" \
+        --push \
+        "${TYPE}"
+    
+    - docker buildx imagetools inspect "${IMAGE}:${IMAGE_TAG}"    
+
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == "develop"'
+      variables:
+        IMAGE_TAG: "$COMMIT_TAG"
+
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+      changes:
+        - frontend/**/*
+        - docker-compose/frontend/**/*
+        - cicd/ansible/**/*
+        - cicd/.gitlab-ci-*.yml
+        - cicd/.gitlab-ci/**/*
+      variables: 
+        IMAGE_TAG: "$COMMIT_TAG"
 
 
 build-frontend-accounting:
@@ -112,43 +186,22 @@ build-frontend-accounting:
       echo "TYPE=${TYPE}"
       echo "DOCKERFILE=${DOCKERFILE}"
       echo "CI_PROJECT_DIR=${CI_PROJECT_DIR}"
-      pwd
-      test -f "${DOCKERFILE}" || exit 1
-      ls -la "${TYPE}"
       docker buildx build \
         -f "${DOCKERFILE}" \
-        --target runner \
-        --build-arg API_BASE_URL="${API_BASE_URL}" \
-        --build-arg MOCK_API_BASE_URL="${MOCK_API_BASE_URL}" \
         --platform "linux/amd64" \
         --provenance=false \
         --cache-from "type=registry,ref=${IMAGE}:buildcache" \
         --cache-to "type=registry,ref=${IMAGE}:buildcache,mode=min" \
         --tag "${IMAGE}:${IMAGE_TAG}" \
-        --tag "${IMAGE}:latest" \
         --push \
         "${TYPE}"
-
-    - docker buildx imagetools inspect "${IMAGE}:${IMAGE_TAG}"
+    
+    - docker buildx imagetools inspect "${IMAGE}:${IMAGE_TAG}"    
 
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == "develop"'
-      variables:
-        IMAGE_TAG: "$COMMIT_TAG"
-
     - if: '$CI_PIPELINE_SOURCE == "web" && ($CI_COMMIT_BRANCH == "stg" || $CI_COMMIT_BRANCH == "main")'
       variables:
         IMAGE_TAG: "$SCAN_TAG"
-
-    - if: '$CI_COMMIT_BRANCH == "develop"'
-      changes:
-        - frontend/**/*
-        - docker-compose/frontend/**/*
-        - cicd/ansible/**/*
-        - cicd/.gitlab-ci-*.yml
-        - cicd/.gitlab-ci/**/*
-      variables: 
-        IMAGE_TAG: "$COMMIT_TAG"
 
     - if: '$CI_COMMIT_BRANCH == "stg" || $CI_COMMIT_BRANCH == "main"'
       changes:

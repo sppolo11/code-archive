@@ -9,7 +9,6 @@
     app_dir: "{{ lookup('env', 'APP_DIR') }}"
     deploy_env: "{{ lookup('env', 'DEPLOY_ENV') }}"
     service: "{{ lookup('env', 'SERVICE') }}"
-    #type: "{{ lookup('env', 'TYPE') }}"
     target_image_tag: "{{ lookup('env', 'TARGET_IMAGE_TAG') }}"
 
     ci_registry: "{{ lookup('env', 'CI_REGISTRY') }}"
@@ -29,7 +28,6 @@
           - app_dir | length > 0
           - deploy_env | length > 0
           - service | length > 0
-          - type | length > 0
           - target_image_tag | length > 0
           - ci_registry | length > 0
           - ci_registry_image | length > 0
@@ -43,9 +41,8 @@
           - "Deploy environment : {{ deploy_env }}"
           - "Application dir    : {{ app_dir }}"
           - "Service            : {{ service }}"
-          - "Type               : {{ type }}"
           - "Target image tag   : {{ target_image_tag }}"
-          - "Target image       : {{ registry_image }}/{{ service }}/{{ deploy_env }}:{{ target_image_tag }}"
+          - "Target image       : {{ ci_registry_image }}/{{ service }}/{{ deploy_env }}:{{ target_image_tag }}"
 
     - name: Check application directory
       ansible.builtin.stat:
@@ -181,7 +178,7 @@
       args:
         chdir: "{{ app_dir }}"
       environment:
-        CI_REGISTRY_IMAGE: "{{ registry_image }}"
+        CI_REGISTRY_IMAGE: "{{ ci_registry_image }}"
         DEPLOY_ENV: "{{ deploy_env }}"
         IMAGE_TAG: "{{ target_image_tag }}"
       register: compose_up
@@ -199,7 +196,7 @@
       args:
         chdir: "{{ app_dir }}"
       environment:
-        CI_REGISTRY_IMAGE: "{{ registry_image }}"
+        CI_REGISTRY_IMAGE: "{{ ci_registry_image }}"
         DEPLOY_ENV: "{{ deploy_env }}"
         IMAGE_TAG: "{{ target_image_tag }}"
       register: compose_ps

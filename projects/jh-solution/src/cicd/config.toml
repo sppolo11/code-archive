@@ -1,0 +1,56 @@
+concurrent = 4
+check_interval = 0
+connection_max_age = "5m0s"
+shutdown_timeout = 0
+
+[session_server]
+  session_timeout = 300
+
+[[runners]]
+  name = "docker-runner"
+  url = "<Gitlab URL>"
+  id = 1
+  token = "glrt-<Gitlab runner token>"
+  token_obtained_at = 2026-04-24T01:16:39Z
+  token_expires_at = 0001-01-01T00:00:00Z
+  executor = "docker"
+  [runners.cache]
+    Type = "s3"
+    Path = "cache"
+    Shared = true
+    MaxUploadedArchiveSize = 0
+    [runners.cache.s3]
+      ServerAddress = "host.docker.internal:29000"
+      AccessKey = "<MinIO ID>"
+      SecretKey = "<MinIO Password>"
+      BucketName = "<MinIO BucketName>"
+      BucketLocation = "us-east-1"
+      Insecure = true
+    [runners.cache.gcs]
+    [runners.cache.azure]
+  [runners.docker]
+    tls_verify = false
+    image = "alpine:latest"
+    privileged = true
+    disable_entrypoint_overwrite = false
+    oom_kill_disable = false
+    disable_cache = false
+    volumes = ["/cache"]
+    volume_keep = false
+    extra_hosts = ["host.docker.internal:host-gateway"]
+    shm_size = 0
+    network_mtu = 0
+
+[[runners]]
+  name = "shell-runner"
+  url = "<Gitlab URL>"
+  id = 2
+  token = "glrt-<Gitlab runner token>"
+  token_obtained_at = 2026-04-24T01:19:05Z
+  token_expires_at = 0001-01-01T00:00:00Z
+  executor = "shell"
+  [runners.cache]
+    MaxUploadedArchiveSize = 0
+    [runners.cache.s3]
+    [runners.cache.gcs]
+    [runners.cache.azure]
