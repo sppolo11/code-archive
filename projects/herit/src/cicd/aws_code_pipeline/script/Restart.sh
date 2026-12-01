@@ -3,6 +3,7 @@
 date=$(date "+%Y%m%d_%H%M")
 id=`whoami`
 
+# 빌드 단계에서 sed 명령어를 이용해 변환 함.
 BranchName=
 CommitId=
 CId=`echo $CommitId | cut -c 1-8`  # CommitID 값이 길어서 8자리로 자름
