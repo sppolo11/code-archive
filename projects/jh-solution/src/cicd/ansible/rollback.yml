@@ -9,13 +9,13 @@
     app_dir: "{{ lookup('env', 'APP_DIR') }}"
     deploy_env: "{{ lookup('env', 'DEPLOY_ENV') }}"
     service: "{{ lookup('env', 'SERVICE') }}"
-    type: "{{ lookup('env', 'TYPE') }}"
+    #type: "{{ lookup('env', 'TYPE') }}"
     target_image_tag: "{{ lookup('env', 'TARGET_IMAGE_TAG') }}"
 
-    registry: "{{ lookup('env', 'REGISTRY') }}"
-    registry_image: "{{ lookup('env', 'REGISTRY_IMAGE') }}"
-    registry_user: "{{ lookup('env', 'REGISTRY_USER') }}"
-    registry_password: "{{ lookup('env', 'REGISTRY_PASSWORD') }}"
+    ci_registry: "{{ lookup('env', 'CI_REGISTRY') }}"
+    ci_registry_image: "{{ lookup('env', 'CI_REGISTRY_IMAGE') }}"
+    ci_registry_user: "{{ lookup('env', 'CI_REGISTRY_USER') }}"
+    ci_registry_password: "{{ lookup('env', 'CI_REGISTRY_PASSWORD') }}"
 
   tasks:
 
@@ -27,23 +27,23 @@
       ansible.builtin.assert:
         that:
           - app_dir | length > 0
-          - deploy_type | length > 0
           - deploy_env | length > 0
           - service | length > 0
+          - type | length > 0
           - target_image_tag | length > 0
-          - registry | length > 0
-          - registry_image | length > 0
-          - registry_user | length > 0
-          - registry_password | length > 0
+          - ci_registry | length > 0
+          - ci_registry_image | length > 0
+          - ci_registry_user | length > 0
+          - ci_registry_password | length > 0
         fail_msg: "Required rollback variables are missing."
 
     - name: Show rollback information
       ansible.builtin.debug:
         msg:
           - "Deploy environment : {{ deploy_env }}"
-          - "Deploy type        : {{ deploy_type }}"
           - "Application dir    : {{ app_dir }}"
           - "Service            : {{ service }}"
+          - "Type               : {{ type }}"
           - "Target image tag   : {{ target_image_tag }}"
           - "Target image       : {{ registry_image }}/{{ service }}/{{ deploy_env }}:{{ target_image_tag }}"
 
@@ -79,9 +79,9 @@
       become: true
       become_user: "{{ become_user }}"
       ansible.builtin.shell: |
-        echo "{{ registry_password }}" |
-        docker login "{{ registry }}" \
-          -u "{{ registry_user }}" \
+        echo "{{ ci_registry_password }}" |
+        docker login "{{ ci_registry }}" \
+          -u "{{ ci_registry_user }}" \
           --password-stdin
       args:
         executable: /bin/bash
@@ -104,7 +104,7 @@
       args:
         chdir: "{{ app_dir }}"
       environment:
-        CI_REGISTRY_IMAGE: "{{ registry_image }}"
+        CI_REGISTRY_IMAGE: "{{ ci_registry_image }}"
         DEPLOY_ENV: "{{ deploy_env }}"
         IMAGE_TAG: "{{ target_image_tag }}"
       register: compose_services
@@ -132,7 +132,7 @@
       args:
         chdir: "{{ app_dir }}"
       environment:
-        CI_REGISTRY_IMAGE: "{{ registry_image }}"
+        CI_REGISTRY_IMAGE: "{{ ci_registry_image }}"
         DEPLOY_ENV: "{{ deploy_env }}"
         IMAGE_TAG: "{{ target_image_tag }}"
       changed_when: false
@@ -155,7 +155,7 @@
       args:
         chdir: "{{ app_dir }}"
       environment:
-        CI_REGISTRY_IMAGE: "{{ registry_image }}"
+        CI_REGISTRY_IMAGE: "{{ ci_registry_image }}"
         DEPLOY_ENV: "{{ deploy_env }}"
         IMAGE_TAG: "{{ target_image_tag }}"
       register: compose_pull

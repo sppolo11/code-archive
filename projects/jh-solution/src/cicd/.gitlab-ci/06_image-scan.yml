@@ -28,7 +28,7 @@ image-scan-backend-accounting:
         - backend/**/*
         - docker-compose/backend/**/*
         - cicd/ansible/**/*
-        - cicd/.gitlab-ci-*.yml
+        - cicd/.gitlab-ci.yml
         - cicd/.gitlab-ci/**/*
     - if: '$CI_PIPELINE_SOURCE == "web" && ($CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "stg")'
     - when: never
@@ -42,10 +42,10 @@ image-scan-frontend-accounting:
   rules:
     - if: '$CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "stg"'
       changes:
-        - backend/**/*
-        - docker-compose/backend/**/*
+        - frontend/**/*
+        - docker-compose/frontend/**/*
         - cicd/ansible/**/*
-        - cicd/.gitlab-ci-*.yml
+        - cicd/.gitlab-ci.yml
         - cicd/.gitlab-ci/**/*
     - if: '$CI_PIPELINE_SOURCE == "web" && ($CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "stg")'
     - when: never
