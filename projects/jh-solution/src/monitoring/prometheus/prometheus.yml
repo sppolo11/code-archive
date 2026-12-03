@@ -1,0 +1,172 @@
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - alertmanager:9093
+
+scrape_configs:
+  # Prometheus 자기 자신
+  #- job_name: prometheus
+  #  static_configs:
+  #    - targets:
+  #        - prometheus:9090
+  #      labels:
+  #        server: monitoring-server
+  #        environment: production
+
+  # Alertmanager 자체 메트릭
+  #- job_name: alertmanager
+  #  static_configs:
+  #    - targets:
+  #        - alertmanager:9093
+  #      labels:
+  #        server: monitoring-server
+  #        environment: production
+
+  # Blackbox Exporter 자체 메트릭
+  #- job_name: blackbox-exporter
+  #  static_configs:
+  #    - targets:
+  #        - blackbox-exporter:9115
+  #      labels:
+  #        server: monitoring-server
+  #        environment: production
+
+  # 다른 서버들의 Node Exporter
+
+  - job_name: node-exporter
+    file_sd_configs:
+      - files:
+          - /etc/prometheus/targets/node.yml
+        refresh_interval: 30s
+
+  # 다른 서버들의 cAdvisor
+  - job_name: cadvisor
+    file_sd_configs:
+      - files:
+          - /etc/prometheus/targets/cadvisor.yml
+        refresh_interval: 30s
+
+  # TCP 포트 상태 확인
+  - job_name: blackbox-exporter-tcp
+    metrics_path: /probe
+
+    params:
+      module:
+        - tcp_connect
+
+    file_sd_configs:
+      - files:
+          - /etc/prometheus/targets/blackbox-tcp.yml
+        refresh_interval: 30s
+
+    #static_configs:
+    #  - targets:
+    #      - localhost:18080
+    #      - 10.10.10.20:5432
+    #      - 10.10.10.21:5432
+
+    relabel_configs:
+      - source_labels:
+          - __address__
+        target_label: __param_target
+
+      - source_labels:
+          - __param_target
+        target_label: probe_target #instance
+
+      - source_labels:
+          - blackbox
+        target_label: __address__
+
+      - source_labels:
+          - __param_target
+          - environment
+        separator: /
+        target_label: instance
+#      - target_label: __address__
+#        replacement: blackbox-exporter:9115
+
+
+  # PostgreSQL Exporter
+  - job_name: postgres-exporter-rdb
+    static_configs:
+      - targets:
+        - postgres-exporter-rdb:9187
+        labels:
+          db_type: rdb
+          database: postgres
+          environment: production
+
+
+  - job_name: postgres-exporter-tsdb
+    static_configs:
+      - targets:
+        - postgres-exporter-tsdb:9187
+        labels:
+          db_type: tsdb
+          database: postgres
+          environment: production
+
+
+  # HTTP/HTTPS 상태 확인
+  #- job_name: blackbox-http
+  #  metrics_path: /probe
+
+  #  params:
+  #    module:
+  #      - http_2xx
+
+  #  static_configs:
+  #    - targets:
+  #        - https://서비스주소1.example.com
+  #        - https://서비스주소2.example.com
+
+  #  relabel_configs:
+  #    - source_labels:
+  #        - __address__
+  #      target_label: __param_target
+
+  #    - source_labels:
+  #        - __param_target
+  #      target_label: instance
+
+  #   - target_label: __address__
+  #      replacement: blackbox-exporter:9115
+
+
+  # 서버 Ping 확인
+  #- job_name: blackbox-icmp
+  #  metrics_path: /probe
+
+  #  params:
+  #    module:
+  #      - icmp
+
+  #  static_configs:
+  #    - targets:
+  #        - 10.10.10.11
+  #        - 10.10.10.12
+  #        - 10.10.10.13
+  #        - 10.10.10.20
+  #        - 10.10.10.21
+
+  #  relabel_configs:
+  #    - source_labels:
+  #        - __address__
+  #      target_label: __param_target
+
+  #    - source_labels:
+  #        - __param_target
+  #      target_label: instance
+
+  #    - target_label: __address__
+  #      replacement: blackbox-exporter:9115

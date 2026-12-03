@@ -1,0 +1,63 @@
+- targets:
+    - 10.0.1.19:48080
+  labels:
+    server: sw-carbon-dev
+    environment: develop
+    role: monitoring
+
+
+- targets:
+    - 10.0.0.16:48080
+  labels:
+    server: sw-carbon-collection
+    envirnment: production
+    role: application
+
+
+- targets:
+    - 10.0.0.10:48080
+  labels:
+    server: sw-carbon-web01
+    envirnment: production
+    role: application
+
+
+- targets:
+    - 10.0.0.11:48080
+  labels:
+    server: sw-carbon-web02
+    envirnment: production
+    role: application
+
+
+- targets:
+    - 10.0.1.12:48080
+  labels:
+    server: sw-carbon-was01
+    envirnment: production
+    role: application
+
+
+- targets:
+    - 10.0.1.13:48080
+  labels:
+    server: sw-carbon-was02
+    envirnment: production
+    role: application
+
+
+- targets:
+    - 10.0.2.14:48080
+  labels:
+    server: sw-carbon-db01
+    envirnment: production
+    role: application
+
+
+- targets:
+    - 10.0.1.20:48080
+  labels:
+    server: sw-carbon-scm
+    envirnment: production
+    role: application
+

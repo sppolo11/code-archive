@@ -1,0 +1,70 @@
+# sw-carbon-dev
+
+- targets:
+    - platform-service:8080
+  labels:
+    server: sw-carbon-dev
+    service: platform-service
+    environment: develop
+    blackbox: 10.0.1.19:49115
+
+- targets:
+    - frontend:80
+  labels:
+    server: sw-carbon-dev
+    service: frontend
+    environment: develop
+    blackbox: 10.0.1.19:49115
+
+- targets:
+    - energy-service:8081
+  labels:
+    server: sw-carbon-dev
+    service: energy-service
+    environment: develop
+    blackbox: 10.0.1.19:49115
+
+- targets:
+    - stream-service:8084
+  labels:
+    server: sw-carbon-dev
+    service: stream-service
+    environment: develop
+    blackbox: 10.0.1.19:49115
+
+- targets:
+    - auth-service:9090
+  labels:
+    server: sw-carbon-dev
+    service: auth-service
+    environment: develop
+    blackbox: 10.0.1.19:49115
+
+- targets:
+    - batch-service:8080
+  labels:
+    server: sw-carbon-dev
+    service: batch-service
+    environment: develop
+    blackbox: 10.0.1.19:49115
+
+
+
+# sw-carbon-collection
+
+- targets:
+    - stream-service:8084
+  labels:
+    server: sw-carbon-collection
+    service: stream-service
+    environment: product
+    blackbox: 10.0.0.16:49115
+
+- targets:
+    - batch-service:8080
+  labels:
+    server: sw-carbon-collection
+    service: batch-service
+    environment: product
+    blackbox: 10.0.0.16:49115
+

@@ -1,0 +1,22 @@
+services:
+  postgres-exporter-rdb:
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.17.0
+    container_name: postgres-exporter-rdb
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_URI: "10.0.2.100:15432/cngp_rdb?sslmode=disable"
+      DATA_SOURCE_USER: "postgres_exporter"
+      DATA_SOURCE_PASS: "${EXPORTER_PASSWORD}"
+    ports:
+      - "127.0.0.1:19187:9187"
+
+  postgres-exporter-tsdb:
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.17.0
+    container_name: postgres-exporter-tsdb
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_URI: "10.0.2.100:25432/cngp_tsdb?sslmode=disable"
+      DATA_SOURCE_USER: "postgres_exporter"
+      DATA_SOURCE_PASS: "${EXPORTER_PASSWORD}"
+    ports:
+      - "127.0.0.1:29187:9187"

@@ -102,6 +102,8 @@ Ansible 기반 서버 배포 작업은 Shell Executor를 이용하여 실행하�
 
 Runner Tag를 이용하여 빌드 작업과 배포 작업의 실행 환경을 구분하였다.
 
+**관련 코드:** [GitLab Runner 설정](../../src/cicd/config.toml)
+
 ### 3.2 MinIO 기반 GitLab Runner 공유 캐시
 
 GitLab Runner의 캐시 저장소로 MinIO를 연동하였다.
@@ -221,3 +223,4 @@ CI/CD 구성 파일은 기능별로 분리하여 관리하였다.
 | [`09_notify.yml`](../../src/cicd/.gitlab-ci/09_notify.yml) | 실패 알림 |
 | [`10_rollback.yml`](../../src/cicd/.gitlab-ci/10_rollback.yml) | 수동 롤백 |
 | [`ansible/`](../../src/cicd/ansible/) | Inventory 및 배포·롤백 Playbook |
+| [`config.toml`](../../src/cicd/config.toml) | GitLab Runner 및 MinIO 공유 캐시 설정 |

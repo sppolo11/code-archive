@@ -1,0 +1,73 @@
+name: observability
+
+services:
+  loki:
+    image: grafana/loki:3.7.10
+    container_name: loki
+    restart: unless-stopped
+
+    command:
+      - -config.file=/etc/loki/loki-config.yml
+      - -target=all
+
+    ports:
+      - "10.0.1.19:43100:3100"
+
+    volumes:
+      - ./loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - /data/observability/loki:/loki
+
+    cpus: 1.0
+    mem_limit: 2g
+
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    networks:
+      - observability-net
+
+
+  alloy:
+    image: grafana/alloy:v1.22.0
+    container_name: alloy
+    restart: unless-stopped
+    user: "0:0"
+
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+
+    volumes:
+      - type: bind
+        source: ./alloy/config.alloy
+        target: /etc/alloy/config.alloy
+        read_only: true
+        bind:
+          create_host_path: false
+
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /data/observability/alloy:/var/lib/alloy/data
+
+    cpus: 0.5
+    mem_limit: 512m
+
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    networks:
+      - observability-net
+
+
+networks:
+  observability-net:
+    name: observability-net
+    driver: bridge
+

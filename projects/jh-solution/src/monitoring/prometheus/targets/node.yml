@@ -1,0 +1,95 @@
+- targets:
+    - node-exporter:9100
+  labels:
+    server: sw-carbon-dev
+    environment: production
+    role: monitoring
+
+- targets:
+    - 10.0.0.16:49100
+  labels:
+    server: sw-carbon-collection
+    envirnment: production
+    role: application
+
+
+- targets:
+    - 10.0.0.10:49100
+  labels:
+    server: sw-carbon-web01
+    envirnment: production
+    role: application
+
+
+- targets:
+    - 10.0.0.11:49100
+  labels:
+    server: sw-carbon-web02
+    envirnment: production
+    role: application
+
+
+# docker 설치 못함 out of memory
+#- targets:
+#    - 10.0.0.17:49100
+#  labels:
+#    server: sw-carbon-dns
+#    envirnment: production
+#    role: application
+
+# 보안그룹 설정 안함
+#- targets:
+#    - 10.0.1.22:49100
+#  labels:
+#    server: sw-carbon-svrmgmt
+#    envirnment: production
+#    role: application
+
+# 보안그룹 설정 안함
+#- targets:
+#    - 10.0.0.18:49100
+#  labels:
+#    server: sw-carbon-webshell
+#    envirnment: production
+#    role: application
+
+
+- targets:
+    - 10.0.1.12:49100
+  labels:
+    server: sw-carbon-was01
+    envirnment: production
+    role: application
+
+
+- targets:
+    - 10.0.1.13:49100
+  labels:
+    server: sw-carbon-was02
+    envirnment: production
+    role: application
+
+
+- targets:
+    - 10.0.2.14:49100
+  labels:
+    server: sw-carbon-db01
+    envirnment: production
+    role: application
+
+
+- targets:
+    - 10.0.1.20:49100
+  labels:
+    server: sw-carbon-scm
+    envirnment: production
+    role: application
+
+# 보안그룹 설정 안함
+#- targets:
+#    - 10.0.1.21:49100
+#  labels:
+#    server: sw-carbon-dbsecmgmt
+#    envirnment: production
+#    role: application
+

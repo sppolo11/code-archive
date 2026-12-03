@@ -8,9 +8,9 @@ shutdown_timeout = 0
 
 [[runners]]
   name = "docker-runner"
-  url = "<Gitlab URL>"
+  url = "<GITLAB_URL>"
   id = 1
-  token = "glrt-<Gitlab runner token>"
+  token = "glrt-<GITLAB_RUNNER_TOKEN>"
   token_obtained_at = 2026-04-24T01:16:39Z
   token_expires_at = 0001-01-01T00:00:00Z
   executor = "docker"
@@ -21,9 +21,9 @@ shutdown_timeout = 0
     MaxUploadedArchiveSize = 0
     [runners.cache.s3]
       ServerAddress = "host.docker.internal:29000"
-      AccessKey = "<MinIO ID>"
-      SecretKey = "<MinIO Password>"
-      BucketName = "<MinIO BucketName>"
+      AccessKey = "<MINIO_ACCESS_KEY>"
+      SecretKey = "<MINIO_SECRET_KEY>"
+      BucketName = "<MINIO_BUCKET_NAME>"
       BucketLocation = "us-east-1"
       Insecure = true
     [runners.cache.gcs]
@@ -43,9 +43,9 @@ shutdown_timeout = 0
 
 [[runners]]
   name = "shell-runner"
-  url = "<Gitlab URL>"
+  url = "<GITLAB_URL>"
   id = 2
-  token = "glrt-<Gitlab runner token>"
+  token = "glrt-<GITLAB_RUNNER_TOKEN>"
   token_obtained_at = 2026-04-24T01:19:05Z
   token_expires_at = 0001-01-01T00:00:00Z
   executor = "shell"
