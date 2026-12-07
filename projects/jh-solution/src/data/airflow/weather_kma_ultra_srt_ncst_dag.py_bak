@@ -1,0 +1,110 @@
+from datetime import datetime, timedelta
+
+from airflow import DAG
+from airflow.models import Variable
+from airflow.providers.docker.operators.docker import DockerOperator
+from airflow.providers.common.sql.operators.sql import SQLExecuteQueryOperator
+from airflow.hooks.base import BaseHook
+from airflow.utils import timezone
+
+default_args = {
+    "owner": "suwon-platform-weather",
+    "depends_on_past": False,
+    "retries": 1,
+    "retry_delay": timedelta(minutes=15),
+}
+
+
+with DAG(
+    dag_id="weather_kma_ultra_srt_ncst",
+    description="KMA ultra short nowcast -> MinIO parquet -> TimescaleDB",
+    start_date=datetime(2025, 1, 1),
+    schedule="30 * * * *",
+    catchup=False,
+    default_args=default_args,
+    max_active_runs=1,
+    tags=["weather", "kma", "ultra-srt-ncst"],
+) as dag:
+
+    minio_conn = BaseHook.get_connection("minio_conn")
+    timescale_conn = BaseHook.get_connection("timescale_conn")
+
+    raw_bucket = Variable.get("RAW_BUCKET", default_var="raw-data")
+    parquet_bucket = Variable.get("PARQUET_BUCKET", default_var="parquet-data")
+
+    common_env = {
+        "MINIO_ENDPOINT": minio_conn.extra_dejson["endpoint_url"],
+        "MINIO_ACCESS_KEY": minio_conn.login,
+        "MINIO_SECRET_KEY": minio_conn.password,
+
+        "RAW_BUCKET": raw_bucket,
+        "PARQUET_BUCKET": parquet_bucket,
+
+        "DATASET_NAME": "ultra-srt-ncst",
+
+        "BASE_DATE": "{{ (data_interval_end + macros.timedelta(hours=9)).strftime('%Y%m%d') }}",
+        "BASE_TIME": "{{ (data_interval_end + macros.timedelta(hours=9)).strftime('%H00') }}",
+
+        "TZ": "Asia/Seoul",
+    }
+
+    fetch_weather = DockerOperator(
+        task_id="fetch_weather",
+        image="weather-kma-ultra-srt-ncst-fetch:0.1",
+        api_version="auto",
+        auto_remove=True,
+        docker_url="unix://var/run/docker.sock",
+        network_mode="suwon-net",
+        mount_tmp_dir=False,
+        environment={
+            **common_env,
+            "KMA_API_KEY": Variable.get("KMA_API_KEY"),
+        },
+    )
+
+    normalize_weather = DockerOperator(
+        task_id="normalize_weather",
+        image="weather-kma-ultra-srt-ncst-normalize:0.1",
+        api_version="auto",
+        auto_remove=True,
+        docker_url="unix://var/run/docker.sock",
+        network_mode="suwon-net",
+        mount_tmp_dir=False,
+        environment=common_env,
+    )
+
+    load_weather_timescale = DockerOperator(
+        task_id="load_weather_timescale",
+        image="weather-kma-ultra-srt-ncst-timescale-load:0.1",
+        api_version="auto",
+        auto_remove=True,
+        docker_url="unix://var/run/docker.sock",
+        network_mode="suwon-net",
+        mount_tmp_dir=False,
+        environment={
+            **common_env,
+
+            "TIMESCALE_HOST": timescale_conn.host,
+            "TIMESCALE_PORT": str(timescale_conn.port or 5432),
+            "TIMESCALE_DB": timescale_conn.schema,
+            "TIMESCALE_USER": timescale_conn.login,
+            "TIMESCALE_PASSWORD": timescale_conn.password,
+            "DB_SCHEMA": "ts",
+        },
+    )
+
+    validate_weather_timescale = SQLExecuteQueryOperator(
+        task_id="validate_weather_timescale",
+        conn_id="timescale_conn",
+        sql="""
+        SELECT COUNT(*)
+        FROM ts.ts_weather_kma_ultra_srt_ncst;
+        """,
+    )
+
+    (
+        fetch_weather
+        >> normalize_weather
+        >> load_weather_timescale
+        >> validate_weather_timescale
+    )
