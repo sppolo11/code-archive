@@ -1,0 +1,475 @@
+{
+  "uid": "centralized-container-logs",
+  "title": "Centralized Container Logs",
+  "tags": ["observability", "loki", "docker"],
+  "timezone": "Asia/Seoul",
+  "schemaVersion": 41,
+  "version": 4,
+  "editable": false,
+  "refresh": "1m",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "host",
+        "label": "Host",
+        "type": "query",
+        "datasource": {
+          "type": "loki",
+          "uid": "loki"
+        },
+        "query": {
+          "type": 1,
+          "label": "host",
+          "stream": "{job=\"docker\"}"
+        },
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "sort": 1
+      },
+      {
+        "name": "container",
+        "label": "Container",
+        "type": "query",
+        "datasource": {
+          "type": "loki",
+          "uid": "loki"
+        },
+        "query": {
+          "type": 1,
+          "label": "container",
+          "stream": "{job=\"docker\", host=~\"${host:regex}\"}"
+        },
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "sort": 1
+      },
+      {
+        "name": "level",
+        "label": "Log Level",
+        "type": "custom",
+        "query": "All : .*,TRACE : trace,DEBUG : debug,INFO : info,NOTICE : noti                                                                                                                                                                                                                                             ce,WARN : warn,ERROR : error,CRITICAL : fatal|critical|alert|emergency|panic,UNK                                                                                                                                                                                                                                             NOWN : unknown",
+        "includeAll": false,
+        "multi": false,
+        "current": {
+          "text": "All",
+          "value": ".*"
+        }
+      },
+      {
+        "name": "search",
+        "label": "Search",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Total Logs",
+      "datasource": {"type": "loki", "uid": "loki"},
+      "gridPos": {"x": 0, "y": 0, "w": 3, "h": 4},
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "instant",
+          "expr": "sum(count_over_time({job=\"docker\", host=~\"${host:regex}\",                                                                                                                                                                                                                                              container=~\"${container:regex}\"}[$__range])) or vector(0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "color": {"mode": "fixed", "fixedColor": "green"}
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {"calcs": ["lastNotNull"]}
+      }
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "CRITICAL Logs",
+      "datasource": {"type": "loki", "uid": "loki"},
+      "gridPos": {"x": 3, "y": 0, "w": 3, "h": 4},
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "instant",
+          "expr": "sum(count_over_time({job=\"docker\", host=~\"${host:regex}\",                                                                                                                                                                                                                                              container=~\"${container:regex}\"} | detected_level=~\"fatal|critical|alert|eme                                                                                                                                                                                                                                             rgency|panic\" [$__range])) or vector(0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "color": {"mode": "fixed", "fixedColor": "purple"}
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {"calcs": ["lastNotNull"]}
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "ERROR Logs",
+      "datasource": {"type": "loki", "uid": "loki"},
+      "gridPos": {"x": 6, "y": 0, "w": 3, "h": 4},
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "instant",
+          "expr": "sum(count_over_time({job=\"docker\", host=~\"${host:regex}\",                                                                                                                                                                                                                                              container=~\"${container:regex}\"} | detected_level=\"error\" [$__range])) or v                                                                                                                                                                                                                                             ector(0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "color": {"mode": "fixed", "fixedColor": "red"}
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {"calcs": ["lastNotNull"]}
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "WARN Logs",
+      "datasource": {"type": "loki", "uid": "loki"},
+      "gridPos": {"x": 9, "y": 0, "w": 3, "h": 4},
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "instant",
+          "expr": "sum(count_over_time({job=\"docker\", host=~\"${host:regex}\",                                                                                                                                                                                                                                              container=~\"${container:regex}\"} | detected_level=\"warn\" [$__range])) or ve                                                                                                                                                                                                                                             ctor(0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "color": {"mode": "fixed", "fixedColor": "orange"}
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {"calcs": ["lastNotNull"]}
+      }
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "UNKNOWN Logs",
+      "datasource": {"type": "loki", "uid": "loki"},
+      "gridPos": {"x": 12, "y": 0, "w": 3, "h": 4},
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "instant",
+          "expr": "sum(count_over_time({job=\"docker\", host=~\"${host:regex}\",                                                                                                                                                                                                                                              container=~\"${container:regex}\"} | detected_level=\"unknown\" [$__range])) or                                                                                                                                                                                                                                              vector(0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "color": {"mode": "fixed", "fixedColor": "gray"}
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {"calcs": ["lastNotNull"]}
+      }
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "Unknown Ratio",
+      "datasource": {"type": "loki", "uid": "loki"},
+      "gridPos": {"x": 15, "y": 0, "w": 3, "h": 4},
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "instant",
+          "expr": "100 * (sum(count_over_time({job=\"docker\", host=~\"${host:re                                                                                                                                                                                                                                             gex}\", container=~\"${container:regex}\"} | detected_level=\"unknown\" [$__rang                                                                                                                                                                                                                                             e])) or vector(0)) / sum(count_over_time({job=\"docker\", host=~\"${host:regex}\                                                                                                                                                                                                                                             ", container=~\"${container:regex}\"}[$__range]))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "noValue": "N/A",
+          "color": {"mode": "fixed", "fixedColor": "gray"}
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {"calcs": ["lastNotNull"]}
+      }
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "Logging Hosts",
+      "datasource": {"type": "loki", "uid": "loki"},
+      "gridPos": {"x": 18, "y": 0, "w": 3, "h": 4},
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "instant",
+          "expr": "count(sum by (host) (count_over_time({job=\"docker\", host=~\                                                                                                                                                                                                                                             "${host:regex}\", container=~\"${container:regex}\"}[$__range]))) or vector(0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "color": {"mode": "fixed", "fixedColor": "blue"}
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {"calcs": ["lastNotNull"]}
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Logging Containers",
+      "datasource": {"type": "loki", "uid": "loki"},
+      "gridPos": {"x": 21, "y": 0, "w": 3, "h": 4},
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "instant",
+          "expr": "count(sum by (host, container) (count_over_time({job=\"docker                                                                                                                                                                                                                                             \", host=~\"${host:regex}\", container=~\"${container:regex}\"}[$__range]))) or                                                                                                                                                                                                                                              vector(0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "color": {"mode": "fixed", "fixedColor": "blue"}
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {"calcs": ["lastNotNull"]}
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Log Count per Minute",
+      "datasource": {"type": "loki", "uid": "loki"},
+      "gridPos": {"x": 0, "y": 4, "w": 14, "h": 12},
+      "interval": "1m",
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "range",
+          "legendFormat": "Total",
+          "expr": "sum(count_over_time({job=\"docker\", host=~\"${host:regex}\",                                                                                                                                                                                                                                              container=~\"${container:regex}\"}[1m])) or vector(0)"
+        },
+        {
+          "refId": "B",
+          "queryType": "range",
+          "legendFormat": "ERROR",
+          "expr": "sum(count_over_time({job=\"docker\", host=~\"${host:regex}\",                                                                                                                                                                                                                                              container=~\"${container:regex}\"} | detected_level=\"error\" [1m])) or vector(                                                                                                                                                                                                                                             0)"
+        },
+        {
+          "refId": "C",
+          "queryType": "range",
+          "legendFormat": "WARN",
+          "expr": "sum(count_over_time({job=\"docker\", host=~\"${host:regex}\",                                                                                                                                                                                                                                              container=~\"${container:regex}\"} | detected_level=\"warn\" [1m])) or vector(0                                                                                                                                                                                                                                             )"
+        },
+        {
+          "refId": "D",
+          "queryType": "range",
+          "legendFormat": "CRITICAL",
+          "expr": "sum(count_over_time({job=\"docker\", host=~\"${host:regex}\",                                                                                                                                                                                                                                              container=~\"${container:regex}\"} | detected_level=~\"fatal|critical|alert|eme                                                                                                                                                                                                                                             rgency|panic\" [1m])) or vector(0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "locale",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 45,
+            "showPoints": "never",
+            "stacking": {"mode": "none", "group": "A"}
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {"id": "byName", "options": "Total"},
+            "properties": [
+              {
+                "id": "color",
+                "value": {"mode": "fixed", "fixedColor": "green"}
+              }
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "ERROR"},
+            "properties": [
+              {
+                "id": "color",
+                "value": {"mode": "fixed", "fixedColor": "red"}
+              },
+              {"id": "custom.drawStyle", "value": "line"},
+              {"id": "custom.lineWidth", "value": 2},
+              {"id": "custom.fillOpacity", "value": 0}
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "WARN"},
+            "properties": [
+              {
+                "id": "color",
+                "value": {"mode": "fixed", "fixedColor": "orange"}
+              },
+              {"id": "custom.drawStyle", "value": "line"},
+              {"id": "custom.lineWidth", "value": 2},
+              {"id": "custom.fillOpacity", "value": 0}
+            ]
+          },
+          {
+            "matcher": {"id": "byName", "options": "CRITICAL"},
+            "properties": [
+              {
+                "id": "color",
+                "value": {"mode": "fixed", "fixedColor": "purple"}
+              },
+              {"id": "custom.drawStyle", "value": "line"},
+              {"id": "custom.lineWidth", "value": 2},
+              {"id": "custom.fillOpacity", "value": 0}
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {"mode": "multi", "sort": "desc"}
+      }
+    },
+    {
+      "id": 6,
+      "type": "bargauge",
+      "title": "Top 10 Containers by Log Count",
+      "datasource": {"type": "loki", "uid": "loki"},
+      "gridPos": {"x": 14, "y": 4, "w": 10, "h": 12},
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "instant",
+          "legendFormat": "{{host}} / {{container}}",
+          "expr": "sort_desc(topk(10, sum by (host, container) (count_over_time(                                                                                                                                                                                                                                             {job=\"docker\", host=~\"${host:regex}\", container=~\"${container:regex}\"}[$__                                                                                                                                                                                                                                             range]))))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "locale",
+          "decimals": 0,
+          "color": {"mode": "fixed", "fixedColor": "blue"}
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "sizing": "manual",
+        "minVizWidth": 0,
+        "minVizHeight": 24,
+        "maxVizHeight": 24,
+        "reduceOptions": {
+          "values": true,
+          "limit": 10,
+          "calcs": ["lastNotNull"],
+          "fields": ""
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "logs",
+      "title": "Container Logs",
+      "datasource": {"type": "loki", "uid": "loki"},
+      "gridPos": {"x": 0, "y": 16, "w": 24, "h": 20},
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "range",
+          "maxLines": 1000,
+          "expr": "{job=\"docker\", host=~\"${host:regex}\", container=~\"${cont                                                                                                                                                                                                                                             ainer:regex}\"} | detected_level=~\"${level:raw}\" |= ${search:doublequote}"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none"
+      }
+    }
+  ]
+}
+
