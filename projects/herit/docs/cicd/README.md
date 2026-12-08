@@ -12,7 +12,7 @@ Kubernetes로 마이그레이션하지 않은 기존 서비스와 마이그레�
 
 기존 레거시 환경에서는 AWS Code 시리즈를 활용하여 소스 코드 형상 관리부터 빌드, 테스트, 배포까지 연결하는 CI/CD 파이프라인을 구성함.
 
-CodePipeline을 중심으로 각 단계를 연결하고, CodeBuild의 `buildspec.yml`과 CodeDeploy의 `appspec.yml`그리고 Shell Script를 이용하여 빌드 및 서버 배포 작업을 자동화함.
+CodePipeline을 중심으로 각 단계를 연결하고, CodeBuild의 `buildspec.yml`과 CodeDeploy의 `appspec.yml` 및 Shell Script를 이용하여 빌드 및 서버 배포 작업을 자동화함.
 
 ### 주요 배포 흐름
 
@@ -43,9 +43,9 @@ CodePipeline을 중심으로 각 단계를 연결하고, CodeBuild의 `buildspec
 
 **3. CodeBuild 테스트 환경 처리**
 
-사내 개발 환경에서는 DB와 Kafka 접속에 사설 IP 주소를 사용했으나, AWS CodeBuild에서는 사설IP로 접근 하지 못했음.
+사내 개발 환경에서는 DB와 Kafka 접속에 사설 IP 주소를 사용했으나, AWS CodeBuild에서는 사설IP로 접근하지 못했음.
 
-Maven Test 과정에서 개발 DB 및 Kafka 연결이 필요했기 때문에 빌드 시작 전 원본 config 파일을 별도로 보관하고, CodeBuild에서 접근 가능한 공인IP주소로 접속 정보를 변경.
+Maven Test 과정에서 개발 DB 및 Kafka 연결이 필요했기 때문에 빌드 시작 전 원본 config 파일을 별도로 보관하고, CodeBuild에서 접근 가능한 공인 IP주소로 접속 정보를 변경.
 
 테스트 및 빌드가 완료되면 원본 config 파일을 복원한 뒤 배포 Artifact를 생성하였음.
 
@@ -53,7 +53,7 @@ Maven Test 과정에서 개발 DB 및 Kafka 연결이 필요했기 때문에 빌
 
 개발팀에서 사용하던 SonarQube를 CodeBuild 과정에 연동하여 애플리케이션 빌드 시 코드 정적 분석을 함께 수행.
 
-애플리케이션 빌드에 사용하는 Java 버전(Java8)과 SonarQube 분석에 필요한 Java 버전(Java11)이 달랐기 때문에 정적 코드 분석 단계에서 `JAVA_HOME`을 변경하여 실행하였음.
+애플리케이션 빌드에 사용하는 Java 버전(Java 8)과 SonarQube 분석에 필요한 Java 버전(Java 11)이 달랐기 때문에 정적 코드 분석 단계에서 `JAVA_HOME`을 변경하여 실행하였음.
 
 **5. EC2 및 On-premise 배포**
 
@@ -103,11 +103,11 @@ CodeDeploy 배포 자체는 성공했으나 이후 애플리케이션에서 문�
 
 **사용 기술:** Jenkins, AWS CodeCommit, GitLab, Maven, Gradle, Docker, Amazon ECR, Amazon S3, AWS CodeDeploy, Helm, Argo CD, Kubernetes, Trivy, Slack
 
-Kubernetes 환경에서는 Jenkins를 이용하여 애플리케이션 빌드 및 테스트, 컨테이너 이미지 생성과 배포 설정 변경을 자동화하였다.
+Kubernetes 환경에서는 Jenkins를 이용하여 애플리케이션 빌드 및 테스트, 컨테이너 이미지 생성과 배포 설정 변경을 자동화함.
 
-Jenkins는 빌드와 이미지 관리, Helm 배포 설정 변경을 담당하고, Argo CD는 Git 저장소의 설정을 기준으로 Kubernetes 리소스를 동기화하도록 역할을 구분하였다.
+Jenkins는 빌드와 이미지 관리, Helm 배포 설정 변경을 담당하고, Argo CD는 Git 저장소의 설정을 기준으로 Kubernetes 리소스를 동기화하도록 역할을 구분.
 
-Kubernetes로 이관하지 않은 기존 서비스는 기존 레거시 배포용 패키지를 생성하여 S3에 업로드하는 방식을 유지하였다.
+Kubernetes로 이관하지 않은 기존 서비스는 기존 레거시 배포용 패키지를 생성하여 S3에 업로드하는 방식을 유지함.
 
 ### 주요 배포 흐름
 
@@ -166,7 +166,7 @@ Jenkins Pipeline에서 애플리케이션 소스 코드를 Checkout한 후 Maven
 
 **3. 기존 서버 기반 서비스의 배포 패키지 관리**
 
-Kubernetes로 마이그레이션하지 않은 서비스는 기존 레거시 서버 환경에서 사용할 수 있도록 JAR 파일, 실행 스크립트, 환경 설정 파일 등을 배포 패키지로 구성함.
+Kubernetes로 마이그레이션하지 않은 서비스는 기존 레거시 서버 환경에서 사용할 수 있도록 JAR 파일, 실행 스크립트, 환경 설정 파일 등을 배포 패키지로 구성.
 
 서비스와 브랜치에 따라 배포 설정 및 실행 스크립트를 준비하고, 생성된 배포 패키지를 Amazon S3에 업로드하였음.
 
@@ -178,7 +178,7 @@ S3에는 Git Commit ID별 경로와 최신 버전 경로를 사용하여 배포 
 
 Kubernetes로 마이그레이션한 서비스는 빌드된 애플리케이션을 Docker 이미지로 생성하고 Amazon ECR에 업로드하는 과정을 자동화함.
 
-이미지 태그에는 Git Commit ID의 앞 8자리를 사용하여 빌드 결과물과 소스 코드 변경 이력을 매핑시킴.
+이미지 태그에는 Git Commit ID의 앞 8자리를 사용하여 빌드 결과물과 소스 코드 변경 이력을 매핑함.
 
 빌드한 이미지에는 Commit ID와 `latest` 태그를 부여하고 Amazon ECR에 업로드하도록 구성.
 
@@ -204,7 +204,7 @@ Git 저장소의 Helm Chart를 기준으로 Argo CD를 통해 애플리케이션
 
 Jenkins Pipeline에서는 Helm 설정 변경 후 Argo CD CLI를 이용하여 애플리케이션 동기화를 실행.
 
-- `argocd app sync`를 이용한 애플리케이션 실시간 동기화
+- `argocd app sync`를 이용한 애플리케이션 동기화
 - `argocd app wait`를 이용한 배포 작업 및 Health 상태 확인
 - 배포 상태가 정상으로 전환되지 않으면 Sync 및 Health 상태 조회
 - 배포 확인 실패 시 Jenkins Pipeline 실패 처리
@@ -215,7 +215,7 @@ Jenkins Pipeline에서는 Helm 설정 변경 후 Argo CD CLI를 이용하여 애
 
 Jenkins Pipeline의 주요 단계별 성공 및 실패 결과를 Slack으로 알림 전송하도록 함.
 
-애플리케이션 테스트, Docker 이미지 빌드, 이미지 보안 검사, ECR 업로드, Helm 설정 변경, Argo CD 배포 각각 단계마다 알림을 적용.
+애플리케이션 테스트, Docker 이미지 빌드, 이미지 보안 검사, ECR 업로드, Helm 설정 변경, Argo CD 배포  단계별 알림 적용.
 
 알림에는 서비스명, 브랜치 및 Commit ID를 포함하여 어떤 변경 사항에 대한 빌드·배포 결과인지 확인할 수 있도록 함.
 
@@ -225,9 +225,9 @@ Jenkins Pipeline의 주요 단계별 성공 및 실패 결과를 Slack으로 알
 
 Jenkins Helm Chart에서 `JCasC.defaultConfig: true`로 기본 Kubernetes Cloud가 생성되는 상태에서 `configScripts`를 이용하여 동일한 이름의 Kubernetes Cloud를 추가하면서 설정이 중복되는 문제가 발생.
 
-기본 Cloud에는 필요한 Agent Pod Template이 정의되어 있지 않아 일부 빌드에서 컨테이너를 찾지 못하는 오류가 발생하였다.
+기본 Cloud에는 필요한 Agent Pod Template이 정의되어 있지 않아 일부 빌드에서 컨테이너를 찾지 못하는 오류가 발생.
 
-원인을 확인한 뒤 `JCasC.defaultConfig: false`로 변경하고 Kubernetes Cloud 설정을 사용자 정의 JCasC로 단일화하여 문제를 해결하였다.
+원인을 확인한 뒤 `JCasC.defaultConfig: false`로 변경하고 Kubernetes Cloud 설정을 사용자 정의 JCasC로 단일화하여 문제를 해결함.
 
 ## 3. 관련 소스 코드
 
@@ -237,7 +237,7 @@ Jenkins Helm Chart에서 `JCasC.defaultConfig: true`로 기본 Kubernetes Cloud�
 | Jenkins Pipeline | [Jenkinsfile](../../src/cicd/jenkins_pipeline/jenkinsfile) |
 | Helm Chart | [Helm Charts](../../src/helm/helm-charts/) |
 
-## 4. 추후 관련 프로젝트
+## 4. 후속 CI/CD 구축
 
-- [JH Solution — GitLab Runner 기반 CI/CD](../../../jh-solution/README.md)
+- [JH Solution — GitLab Runner 기반 CI/CD](../../../jh-solution/docs/cicd/README.md)
 

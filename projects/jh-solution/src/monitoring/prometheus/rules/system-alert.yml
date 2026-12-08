@@ -1,0 +1,94 @@
+groups:
+  - name: system-alerts
+
+    rules:
+      - alert: ExporterDown
+        expr: up == 0
+        for: 2m
+
+        labels:
+          severity: critical
+
+        annotations:
+          summary: "Monitoring target down"
+          description: "{{ $labels.instance }} 대상이 2분 이상 응답하지 않습니다."
+
+      - alert: RootFilesystemUsageHigh
+        expr: |
+          100 * (
+            1 -
+            node_filesystem_avail_bytes{
+              mountpoint="/",
+              fstype!~"tmpfs|overlay|squashfs"
+            }
+            /
+            node_filesystem_size_bytes{
+              mountpoint="/",
+              fstype!~"tmpfs|overlay|squashfs"
+            }
+          ) > 80
+        for: 10m
+
+        labels:
+          severity: warning
+
+        annotations:
+          summary: "Root filesystem usage high"
+          description: "{{ $labels.instance }} 루트 파일시스템 사용률이 10분 이상 80%를 초과했습니다."
+
+      - alert: DataFilesystemUsageHigh
+        expr: |
+          100 * (
+            1 -
+            node_filesystem_avail_bytes{
+              mountpoint="/data",
+              fstype!~"tmpfs|overlay|squashfs"
+            }
+            /
+            node_filesystem_size_bytes{
+              mountpoint="/data",
+              fstype!~"tmpfs|overlay|squashfs"
+            }
+          ) > 80
+        for: 10m
+
+        labels:
+          severity: warning
+
+        annotations:
+          summary: "Data filesystem usage high"
+          description: "{{ $labels.instance }} /data 사용률이 10분 이상 80%를 초과했습니다."
+
+      - alert: DataFilesystemUsageCritical
+        expr: |
+          100 * (
+            1 -
+            node_filesystem_avail_bytes{
+              mountpoint="/data",
+              fstype!~"tmpfs|overlay|squashfs"
+            }
+            /
+            node_filesystem_size_bytes{
+              mountpoint="/data",
+              fstype!~"tmpfs|overlay|squashfs"
+            }
+          ) > 90
+        for: 5m
+
+        labels:
+          severity: critical
+
+        annotations:
+          summary: "Data filesystem usage critical"
+          description: "{{ $labels.instance }} /data 사용률이 5분 이상 90%를 초과했습니다."
+
+      - alert: BlackboxProbeFailed
+        expr: probe_success == 0
+        for: 2m
+
+        labels:
+          severity: critical
+
+        annotations:
+          summary: "Blackbox probe failed"
+          description: "{{ $labels.instance }} Blackbox Probe가 2분 이상 실패했습니다."
