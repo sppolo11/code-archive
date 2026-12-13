@@ -1,5 +1,2 @@
-#!/usr/bin/env bash
-set -euo pipefail
-
-IMAGE_NAME="reb-extract-raw:0.1"
-docker build -t "${IMAGE_NAME}" .
+#!/bin/bash
+docker build --no-cache -t reb-excel-ingest:0.1 .

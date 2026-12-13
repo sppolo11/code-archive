@@ -1,5 +1,4 @@
 import os
-import sys
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -147,7 +146,7 @@ def main():
         print("========== VALIDATION FAILED ==========")
         for failure in failures:
             print(f"- {failure}")
-        sys.exit(1)
+        raise RuntimeError("; ".join(failures))
 
     print("========== VALIDATION SUCCESS ==========")
 

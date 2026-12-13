@@ -14,7 +14,7 @@ Docker Executor와 Shell Executor를 작업 특성에 따라 구분하고, Docke
 |---|---|
 | CI/CD | GitLab CI/CD, GitLab Runner |
 | Runner | Docker Executor, Shell Executor |
-| Backend | Java 17, Gradle |
+| Backend | Java 17, Gradle, Maven    |
 | Frontend | Node.js, pnpm |
 | 이미지 빌드 | Docker, Docker-in-Docker, Docker Buildx |
 | 이미지 저장소 | GitLab Container Registry |

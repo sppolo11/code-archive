@@ -1,5 +1,3 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/bash
 
-IMAGE_NAME="reb-normalize-parquet:0.1"
-docker build -t "${IMAGE_NAME}" .
+docker build --no-cache -t reb-parquet-transform:0.1 .

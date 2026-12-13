@@ -1,5 +1,3 @@
-#!/usr/bin/env bash
-set -euo pipefail
-
-IMAGE_NAME="reb-validate-timescale:0.1"
-docker build -t "${IMAGE_NAME}" .
+#!/bin/bash
+#
+docker build --no-cache -t reb-timescale-validate:0.1 . 
