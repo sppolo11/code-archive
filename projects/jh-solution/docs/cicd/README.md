@@ -6,7 +6,7 @@ GitLab CI/CD와 GitLab Runner를 기반으로 Backend 및 Frontend 애플리케�
 
 Docker Executor와 Shell Executor를 작업 특성에 따라 구분하고, Docker-in-Docker(DinD)를 이용한 이미지 빌드 환경과 Ansible 기반 서버 배포 환경을 구성하였다.
 
-또한 MinIO 기반 공유 캐시, Docker Buildx Registry Cache, Google Chat 실패 알림, 수동 롤백 기능을 적용하여 CI/CD 실행 및 운영에 필요한 기능을 구성하였다.
+MinIO 기반 공유 캐시와 Docker Buildx Registry Cache를 적용하였으며, Google Chat을 통한 파이프라인 실패 알림과 수동 롤백 기능을 구성하였다.
 
 ### 주요 기술
 
@@ -90,9 +90,7 @@ CI/CD 작업 특성에 따라 Docker Executor와 Shell Executor를 구분하여 
 
 애플리케이션 테스트, SonarQube 분석, Trivy 검사, 컨테이너 이미지 빌드 등의 작업을 컨테이너 환경에서 실행하도록 구성하였다.
 
-Docker 이미지 빌드에는 DinD 서비스를 사용하고, Runner의 `privileged` 옵션을 활성화하여 DinD 실행 환경을 지원하였다.
-
-CI Job의 Docker CLI는 DinD 서비스의 Docker Daemon에 연결하여 이미지 빌드와 Registry 업로드를 수행하도록 설정하였다.
+Docker 이미지 빌드에는 DinD 서비스를 사용하였으며, 이를 위해 Runner의 privileged 옵션을 활성화하였다.
 
 **Shell Executor**
 
@@ -148,7 +146,9 @@ Docker Buildx와 DinD를 이용하여 Backend 및 Frontend 컨테이너 이미�
 
 이미지 빌드 시 Registry Cache를 사용하여 빌드 레이어를 재사용할 수 있도록 설정하였다.
 
-이미지 태그는 브랜치 및 파이프라인 실행 조건에 따라 Commit SHA 또는 Scan 전용 태그를 사용하도록 구성하였다.
+develop 브랜치에서는 Commit SHA와 latest 태그로 이미지를 저장하고, stg, main 브랜치에서는 scan-${CI_PIPELINE_ID} 태그로 이미지를 저장하도록 구성하였다.
+
+stg, main 브랜치에서는 Trivy 이미지 검사를 통과한 이미지에 Commit SHA와 latest 태그를 추가하여 Registry에 저장하는 Promote 단계를 구성하였다.
 
 `stg`, `main` 환경에는 이미지 검사 이후 Scan 태그를 Commit SHA 태그로 변환하여 배포에 사용할 이미지를 관리하는 Promote 단계를 추가하였다.
 

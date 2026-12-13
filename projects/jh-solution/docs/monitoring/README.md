@@ -4,7 +4,7 @@
 
 여러 서버에서 운영 중인 Docker 컨테이너, 데이터베이스 및 시스템 리소스를 한곳에서 확인하기 위해 Prometheus와 Grafana 기반의 모니터링 환경을 구축하였다.
 
-각 서버마다 Exporter를 설치하여 메트릭을 수집하고, Alertmanager를 통해 장애 발생 시 Google Chat(Slack)으로 알림을 받을 수 있도록 구성하였다.
+각 서버에 Exporter를 설치하여 메트릭을 수집하고, Alertmanager를 통해 장애 및 복구 알림을 Google Chat으로 전송하도록 구성하였다.
 
 서버별 리소스 사용 현황은 Python으로 주간 리포트를 생성하여 매주 금요일 Slack으로 받아볼 수 있도록 자동화하였다.
 
@@ -111,7 +111,7 @@ Prometheus와 Alertmanager를 연동하여 서버 및 서비스 장애 발생 �
 | Data Filesystem | 사용률 90% 초과 | 5분 | Critical |
 | Blackbox Probe | 연결 실패 | 2분 | Critical |
 
-일시적인 사용량 증가나 연결 실패에도 알림이 발생하지 않도록 지속 시간을 설정하였다.
+일시적인 사용량 증가나 연결 실패로 불필요한 알림이 발생하지 않도록 Alert Rule별로 for 지속 시간을 설정하였다.
 
 알림은 서버와 Alert 이름을 기준으로 그룹화하며, 장애가 해소된 경우 복구 알림도 전송한다.
 
@@ -133,7 +133,7 @@ Prometheus와 Alertmanager를 연동하여 서버 및 서비스 장애 발생 �
 | CPU Limit | 2 Core |
 | Memory Limit | 4GB |
 
-Prometheus의 데이터 보존 기간과 저장 용량을 함께 설정하였다.
+Prometheus의 데이터 보존 기간을 365일, 저장 용량을 100GB로 설정하여 두 조건 중 먼저 도달하는 기준에 따라 오래된 데이터를 삭제하도록 구성하였다.
 
 Prometheus와 Alertmanager의 컨테이너 로그는 파일당 10MB, 최대 3개 파일로 제한하였다.
 
@@ -141,7 +141,9 @@ Prometheus와 Alertmanager의 컨테이너 로그는 파일당 10MB, 최대 3개
 
 서버별 리소스 사용 현황을 정기적으로 확인하기 위해 Python으로 주간 리포트 생성 스크립트를 작성하였다.
 
-Prometheus API를 통해 메트릭을 조회하고, PromQL을 이용하여 지난 일주일간의 CPU, Memory, Disk 사용량을 정리한다.
+Prometheus API와 PromQL을 이용하여 최근 7일간의 CPU 및 Memory 사용량에 대한 평균, P95, MAX값을 집계하고, Disk는 파일시스템별 현재 사용량과 전체 용량을 조회하도록 구현하였다.
+
+리소스별 임계값을 설정하고, 기준을 초과한 항목은 리포트의 Attention 영역에 별도로 표시하도록 구현하였다.
 
 생성된 리포트는 Slack Webhook을 통해 전송한다.
 

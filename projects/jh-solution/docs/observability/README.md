@@ -126,7 +126,8 @@ LogQL을 이용하여 특정 컨테이너의 로그를 조회하거나 에러 �
 {job="docker"} |= "ERROR"
 ```
 
-Datasource 설정은 YAML 파일로 관리한다.
+Loki Datasource는 Grafana Provisioning을 이용하여 YAML 파일로 관리한다.
+**관련 코드:** [Loki Datasource Provisioning](../../src/monitoring/grafana/provisioning/datasources/loki.yml)
 
 ## 4. 소스 코드
 

@@ -13,7 +13,7 @@ route:
 receivers:
   - name: google-chat
     webhook_configs:
-      - url: "https://chat.googleapis.com/v1/spaces/AAQAqjBYrhg/messages?key=AIzaSyDdI0hCZtE6vySjMm-WEfRq3CPzqKqqsHI&token=<REDACTED_SECRET>"
+      - url: "<GOOGLE_CHAT_WEBHOOK>"
         send_resolved: true
 
         payload:

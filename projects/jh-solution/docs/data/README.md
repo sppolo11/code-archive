@@ -209,9 +209,9 @@ flowchart LR
 
 ### 5.2 관측 대상 시간 관리
 
-DAG 실행 시간을 기준으로 직전 1시간의 관측 데이터를 수집하도록 구성했다.
+Airflow의 data_interval_end를 기준으로 1시간 이전의 관측 데이터를 수집하도록 구성했다.
 
-예를 들어 18시 정각에 DAG가 실행되면 17시 관측 데이터를 수집한다.
+예를 들어 data_interval_end가 18시인 경우 17시 관측 데이터를 수집한다.
 
 Airflow의 `data_interval_end`를 이용하여 관측 대상 날짜와 시간을 계산하고, 각 DockerOperator에 환경변수로 전달했다.
 
