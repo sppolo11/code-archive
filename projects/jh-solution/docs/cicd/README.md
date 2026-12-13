@@ -94,11 +94,7 @@ Docker 이미지 빌드에는 DinD 서비스를 사용하였으며, 이를 위�
 
 **Shell Executor**
 
-Ansible 기반 서버 배포 작업은 Shell Executor를 이용하여 실행하도록 구성하였다.
-
-배포 Job에서 Ansible Inventory와 Playbook을 호출하고, 대상 서버에 Docker Compose 기반 애플리케이션을 배포하도록 구성하였다.
-
-Runner Tag를 이용하여 빌드 작업과 배포 작업의 실행 환경을 구분하였다.
+서버 배포 작업은 Shell Executor에서 Ansible Playbook을 실행하고, Inventory에 지정된 대상 서버에 Docker Compose 기반 애플리케이션을 배포하도록 구성하였다.
 
 **관련 코드:** [GitLab Runner 설정](../../src/cicd/config.toml)
 
@@ -148,9 +144,7 @@ Docker Buildx와 DinD를 이용하여 Backend 및 Frontend 컨테이너 이미�
 
 develop 브랜치에서는 Commit SHA와 latest 태그로 이미지를 저장하고, stg, main 브랜치에서는 scan-${CI_PIPELINE_ID} 태그로 이미지를 저장하도록 구성하였다.
 
-stg, main 브랜치에서는 Trivy 이미지 검사를 통과한 이미지에 Commit SHA와 latest 태그를 추가하여 Registry에 저장하는 Promote 단계를 구성하였다.
-
-`stg`, `main` 환경에는 이미지 검사 이후 Scan 태그를 Commit SHA 태그로 변환하여 배포에 사용할 이미지를 관리하는 Promote 단계를 추가하였다.
+stg, main 환경에서는 Trivy 이미지 검사 이후 이미지를 다시 빌드하지 않고, 기존 이미지에 Commit SHA와 latest 태그를 추가하여 Registry에 업로드하는 Promote 단계를 구성하였다.
 
 **관련 코드**
 

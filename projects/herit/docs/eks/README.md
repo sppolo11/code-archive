@@ -66,55 +66,13 @@ flowchart TB
 
 ## 3. 주요 구현 및 운영 경험
 
-### 3.1 EKS Cluster 구성
-
-- EC2 기반 Kubernetes 환경에서 Amazon EKS로 전환
-- Private API Endpoint 및 Bastion을 이용한 Cluster 접근 구성
-- IAM Role 및 Cluster 권한 관리
-- EKS Add-on 구성 및 Kubernetes 버전 업그레이드
-
-### 3.2 Worker Node 구성 및 운영
-
-- Self-managed Node에서 Managed Node Group으로 변경
-- Custom AMI에서 EKS Optimized AMI 및 Launch Template User Data 방식으로 변경
-- 사용자 및 그룹 설정, 스토리지 마운트, CloudWatch Agent 설치 및 노드 초기화 자동화
-- 서비스 용도 및 Reserved Instance 구매 현황에 따른 Node Group 구성
-- Kubernetes 버전 업그레이드에 따른 Worker Node 교체
-
-### 3.3 Auto Scaling 및 Scheduling
-
-- HPA와 Cluster Autoscaler를 이용한 Pod 및 Worker Node 자동 확장 및 축소
-- ASG 태그를 이용한 Auto Discovery 구성
-- Node Group별 최소 및 최대 노드 수와 Scale-down 정책 설정
-- Node Label, Node Affinity, Taint/Toleration을 이용한 서비스별 Pod 배치 관리
-- 서비스 사용량 및 EC2 운영 비용에 따른 Auto Scaling 정책 조정
-
-### 3.4 스토리지 및 로그 관리
-
-- EBS gp3 StorageClass 및 EFS 공유 스토리지 구성
-- EFS 로그 출력 지연 문제로 서비스 로그 저장 방식을 EBS로 변경
-- CSI 컴포넌트의 메모리 사용량 증가 및 재시작 문제에 대응하여 CronJob을 DaemonSet으로 변경
-- 서비스 로그 저장 방식을 CSI 기반에서 hostPath 방식으로 변경
-- User Data를 이용한 Worker Node 스토리지 마운트 자동화
-- DaemonSet을 이용한 S3 로그 백업 및 로컬 로그 정리 자동화
-
-### 3.5 네트워크 및 서비스 연동
-
-- AWS Load Balancer Controller를 이용한 ALB 및 NLB 구성
-- Internal NLB를 이용한 기존 API Gateway와 EKS 서비스 연동
-- Ingress Group을 이용한 서비스별 ALB 공유
-- EIP + NLB + ALB 기반 Argo CD 접근 구성
-- ACM 인증서 연동 및 Health Check 설정
-- NLB 재생성에 따른 DNS 주소 변경 및 서비스 호출 장애 해결
-
-### 3.6 AWS 접근 권한 및 Secret 관리
-
-- IRSA를 이용한 서비스별 IAM Role 및 ServiceAccount 구성
-- EKS Pod Identity를 이용한 AWS 접근 권한 구성
-- AWS Secrets Manager와 External Secrets Operator 연동
-- ClusterExternalSecret 및 Namespace Label을 이용한 공통 Secret 배포
-- Secret 관리를 위한 Helm Custom Template 작성
-- Reloader를 이용한 Secret 변경 시 Pod 자동 재시작
+- kubeadm 기반 Kubernetes에서 Amazon EKS로 전환 및 Private Cluster 구성
+- Managed Node Group 전환 및 Launch Template User Data 기반 Worker Node 초기화 자동화
+- HPA와 Cluster Autoscaler를 이용한 자동 확장 및 Node Affinity, Taint/Toleration을 이용한 서비스별 Pod 배치 관리
+- EFS → EBS → hostPath 기반 서비스 로그 저장 구조 개선 및 DaemonSet을 이용한 S3 로그 백업 자동화
+- AWS Load Balancer Controller를 이용한 ALB/NLB 구성, Ingress Group 적용 및 기존 API Gateway 연동
+- IRSA 및 EKS Pod Identity를 이용한 서비스별 AWS 접근 권한 관리
+- AWS Secrets Manager, External Secrets Operator 및 Reloader를 이용한 Secret 관리 및 변경 사항 자동 반영
 
 ## 4. 상세 문서
 

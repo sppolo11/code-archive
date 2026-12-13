@@ -138,7 +138,7 @@ flowchart TD
 
 기존 Gateway의 서비스 호출 방식을 크게 변경하지 않고 EKS에서 실행되는 애플리케이션과 연동했다.
 
-세부 구성은 [Networking 및 Load Balancer](./06-network.md) 문서에서 설명한다.
+세부 구성은 [Network 및 Load Balancer](./06-network.md) 문서에서 설명한다.
 
 ## 5. EKS 기반 운영 환경 구성
 
@@ -151,7 +151,7 @@ flowchart TD
 
     C --> D[Cluster 및 Worker Node]
     C --> E[Auto Scaling 및 Scheduling]
-    C --> F[Networking 및 Storage]
+    C --> F[Network 및 Storage]
     C --> G[IAM 및 Secret 관리]
     C --> H[Helm 및 GitOps]
     C --> I[Monitoring 및 Logging]
@@ -163,7 +163,7 @@ flowchart TD
 | Worker Node | Self-managed Node, Managed Node Group, Launch Template |
 | Auto Scaling | HPA, Cluster Autoscaler, Auto Scaling Group |
 | Scheduling | Node Label, Affinity, Taint, Toleration |
-| Networking | AWS Load Balancer Controller, ALB, NLB |
+| Network | AWS Load Balancer Controller, ALB, NLB |
 | Storage | EBS, EFS, hostPath, S3 |
 | Security | IAM, IRSA, External Secrets Operator |
 | 배포 관리 | Helm, Jenkins, Argo CD |
@@ -197,5 +197,5 @@ kubeadm 기반 Kubernetes 구축 경험을 바탕으로 AWS 환경에서 서비�
 | [Worker Node 구성 및 운영](./03-worker-node.md) | Node Group, Launch Template, User Data |
 | [Auto Scaling 및 Scheduling](./04-scaling.md) | HPA, Cluster Autoscaler, Pod 배치 정책 |
 | [Storage 구성 및 운영](./05-storage.md) | EBS, EFS, hostPath, 로그 백업 |
-| [Networking 및 Load Balancer](./06-networking.md) | ALB, NLB, Ingress, API Gateway 연동 |
+| [Network 및 Load Balancer](./06-network.md) | ALB, NLB, Ingress, API Gateway 연동 |
 | [Security 및 Secret 관리](./07-security.md) | IAM, IRSA, Secret 관리 |
