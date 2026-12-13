@@ -289,27 +289,6 @@ config:
 
 파일 경로를 기반으로 Label을 구성하여 Grafana에서 서비스 및 로그 유형별로 검색할 수 있도록 했다.
 
-### 4.4 로그 수집 위치 관리
-
-Promtail이 로그 파일을 읽은 위치를 유지하기 위해 positions 파일을 Worker Node에 저장하도록 구성했다.
-
-```yaml
-config:
-  positions:
-    filename: /run/promtail/positions.yaml
-
-defaultVolumes:
-  - name: run
-    hostPath:
-      path: /run/promtail
-
-defaultVolumeMounts:
-  - name: run
-    mountPath: /run/promtail
-```
-
-Promtail Pod가 재생성되더라도 동일한 Worker Node에서는 기존 로그 수집 위치를 참조할 수 있도록 구성했다.
-
 ## 5. Grafana 로그 조회
 
 Grafana에 Loki Datasource를 추가하여 애플리케이션 로그를 조회하도록 구성했다.

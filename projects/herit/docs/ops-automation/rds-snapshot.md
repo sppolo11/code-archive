@@ -23,14 +23,14 @@ flowchart TD
     Start --> List[RDS 인스턴스 목록 조회]
     List --> Date{매월 1일 여부}
 
-    Date -->|Yes| Loop[인스턴스별 반복 처리]
+    Date -->|Yes| Loop[RDS 인스턴스별 반복 처리]
     Date -->|No| End[작업 종료]
 
     Loop --> Name[스냅샷 이름 생성]
     Name --> Create[이번 달 스냅샷 생성 요청]
     Create --> Wait[5초 대기]
     Wait --> Delete[이전 달 스냅샷 삭제 요청]
-    Delete --> Next{다음 인스턴스 존재 여부}
+    Delete --> Next{다음 RDS 인스턴스 존재 여부}
 
     Next -->|Yes| Loop
     Next -->|No| End
@@ -40,7 +40,7 @@ flowchart TD
 
 ### 3.1 RDS 인스턴스 목록 조회
 
-백업 대상 RDS 인스턴스를 스크립트에 개별적으로 지정하지 않고 AWS CLI를 이용하여 조회했다.
+스냅샷 대상 RDS 인스턴스를 스크립트에 개별적으로 지정하지 않고 AWS CLI를 이용하여 조회했다.
 
 ```bash
 aws rds describe-db-instances \
@@ -52,7 +52,7 @@ aws rds describe-db-instances \
 
 ### 3.2 스냅샷 생성 날짜 및 이름 관리
 
-현재 날짜와 이전 달의 날짜를 이용하여 생성 및 삭제 대상 스냅샷의 이름을 지정했다.
+이전 달의 날짜를 이용하여 생성 및 삭제 대상 스냅샷의 이름을 지정했다.
 
 ```bash
 date=$(date "+%Y%m%d")

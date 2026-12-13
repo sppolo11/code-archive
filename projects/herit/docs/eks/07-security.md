@@ -25,7 +25,7 @@ AWS Secrets Manager와 External Secrets Operator를 연동하여 Kubernetes Secr
 
 Jenkins, AWS Load Balancer Controller, Cluster Autoscaler 등 AWS 리소스에 접근해야 하는 서비스의 권한을 ServiceAccount 단위로 분리했다.
 
-Worker Node의 IAM Role에 모든 권한을 부여하지 않고, 각 서비스에 필요한 IAM Role을 별도로 구성했다.
+Worker Node의 IAM Role에 모든 권한을 부여하지 않고, 각 서비스에 필요한 IAM Role을 별도로 구성하여 SA에 부여했다.
 
 | 서비스 | 접근 대상 | 사용 목적 |
 |---|---|---|
@@ -35,7 +35,7 @@ Worker Node의 IAM Role에 모든 권한을 부여하지 않고, 각 서비스�
 | External Secrets Operator | AWS Secrets Manager | Secret 조회 및 동기화 |
 | S3 Log Sync DaemonSet | Amazon S3 | 서비스 로그 백업 |
 
-서비스별 IAM Policy, IAM Role 및 ServiceAccount를 구성하고, AWS Access Key를 직접 설정하는 대신 임시 자격증명을 사용했다.
+서비스별 IAM Policy, IAM Role 및 ServiceAccount를 구성하고, AWS Access Key를 직접 발급하여 관리하는 대신 IRSA와 EKS Pod Identity를 이용하여 AWS 리소스에 접근하도록 구성했다.
 
 ### 2.2 IRSA 구성
 
@@ -76,7 +76,7 @@ metadata:
     eks.amazonaws.com/role-arn: <JENKINS_IAM_ROLE_ARN>
 ```
 
-해당 ServiceAccount를 사용하는 Jenkins Pod는 AWS STS에서 임시 자격증명을 발급받아 Amazon ECR에 접근한다.
+해당 ServiceAccount를 사용하는 Jenkins Pod는 별도의 AWS Access Key 설정 없이 IRSA를 통해 Amazon ECR에 접근한다.
 
 Jenkins Pipeline 및 컨테이너 이미지 빌드 구성은 CI/CD 문서에서 설명한다.
 

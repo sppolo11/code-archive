@@ -4,11 +4,11 @@
 
 Amazon EKS 환경에서 애플리케이션 배포 및 Kubernetes 리소스 관리를 위해 Argo CD를 구축했다.
 
-Application별 Helm Chart를 Git 저장소에서 관리하고, Argo CD가 Git에 정의된 배포 설정과 실제 Kubernetes 리소스 상태를 비교하여 동기화하도록 구성했다.
+애플리케이션별 Helm Chart를 Git 저장소에서 관리하고, Argo CD가 Helm Chart를 기반으로 Kubernetes 리소스를 배포하고 동기화하도록 구성했다.
 
 초기에는 ApplicationSet을 이용하여 여러 애플리케이션을 자동 생성하고 관리하였으며, 이후 서비스별 운영 요구사항에 따라 개별 Application 방식도 적용했다.
 
-Jenkins Pipeline과 연동하여 애플리케이션 빌드, 컨테이너 이미지 생성, Helm Chart 변경 및 Kubernetes 배포 상태 확인까지 자동화했다.
+Jenkins Pipeline과 연동하여 애플리케이션 빌드, 컨테이너 이미지 생성, Helm Chart 변경 및 Argo CD Application 동기회 맟 상태 확인까지 자동화했다.
 
 ### 주요 기술
 
@@ -236,13 +236,13 @@ Application별 Helm Chart 경로, 배포 Namespace 및 동기화 정책을 개�
 | 개별 설정 변경 | 직접 변경 가능 | ApplicationSet 정의에서 관리 |
 | 주요 적용 대상 | 개별 운영 정책이 필요한 서비스 | 공통 정책으로 관리하는 서비스 및 플랫폼 구성 요소 |
 
-모든 애플리케이션에 동일한 관리 방식을 적용하지 않고, 서비스별 운영 요구사항에 따라 Application과 ApplicationSet을 구분하여 사용했다.
+여러 Application을 자동 생성하고 관리하기 위해 ApplicationSet을 사용했으며, 자동 동기화 정책이나 설정을 서비스별로 변경해야 하는 경우 개별 Application으로 관리했다.
 
 ## 6. 동기화 및 리소스 관리
 
 ### 6.1 Automated Sync
 
-Git 저장소의 변경 사항을 Kubernetes 환경에 반영하기 위해 Automated Sync를 구성했다.
+Git 저장소의 변경 사항을 Kubernetes 환경에 자동으로 반영하기 위해 Automated Sync를 구성했다.
 
 ```yaml
 syncPolicy:
@@ -257,7 +257,7 @@ syncPolicy:
 | prune | Git에서 제거된 관리 대상 리소스 삭제 |
 | selfHeal | 클러스터에서 변경된 리소스를 Git에 정의된 상태로 복구 |
 
-Git 저장소와 Kubernetes 리소스 간 설정 차이를 관리하고, Git에 정의된 배포 상태를 유지하도록 구성했다.
+Git 저장소와 Kubernetes 리소스 간 Helm Chart 차이를 관리하고, Git에 저장된 Helm Chart대로  배포 상태를 유지하도록 구성했다.
 
 ### 6.2 Sync Wave
 
@@ -269,7 +269,7 @@ metadata:
     argocd.argoproj.io/sync-wave: "10"
 ```
 
-대표 Application Chart에서는 다음과 같이 배포 순서를 구성했다.
+Application Chart에서는 다음과 같이 배포 순서를 구성했다.
 
 | 리소스 | Sync Wave |
 |---|---:|
@@ -333,7 +333,7 @@ Jenkins에서 Kubernetes Manifest를 직접 적용하지 않고, Helm Chart 저�
 
 ### 7.2 Helm Chart 이미지 Tag 변경
 
-Jenkins Pipeline에서 애플리케이션 빌드 및 컨테이너 이미지 생성을 완료하면 Git Commit ID의 앞 8자리를 이미지 Tag로 사용했다.
+Jenkins Pipeline에서 애플리케이션 빌드 및 컨테이너 이미지 생성을 완료하면 Git Commit ID를 이미지 Tag로 사용했다.
 
 이미지를 Amazon ECR에 Push한 후 `yq`를 이용하여 Helm Chart의 `values-custom.yaml`에 새로운 이미지 Tag를 반영했다.
 

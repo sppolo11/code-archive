@@ -4,11 +4,11 @@
 
 기존 EC2 환경에서 운영하던 애플리케이션을 Amazon EKS로 전환하면서 Kubernetes 배포 설정을 Helm Chart로 관리했다.
 
-`helm create`로 생성한 기본 Chart를 바탕으로 애플리케이션별 배포 템플릿을 작성하고, 서비스 실행 환경과 운영에 필요한 설정을 추가했다.
+`helm create`로 생성한 기본 Chart를 바탕으로 애플리케이션별 배포 템플릿을 작성하고, 서비스 실행 환경과 운영에 필요한 설정을 변경, 추가했다.
 
-Deployment, Service, Ingress뿐 아니라 Health Check, Lifecycle, Volume Mount, Workload Scheduling, 모니터링 연동 등의 설정을 Helm Chart에서 관리했다.
+애플리케이션별 Helm Chart를 직접 작성하고, values.yaml & values-custom.yaml 파일을 통해 서비스별 배포 설정을 관리했다.
 
-작성한 Chart는 초기 배포 테스트를 거쳐 Argo CD에 등록하고 GitOps 기반으로 운영했다.
+작성한 Chart는 초기 배포  테스트를 거쳐 Argo CD에 등록하고 GitOps 기반으로 운영했다.
 
 ### 주요 기술
 
@@ -51,40 +51,6 @@ helm-charts/
 
 Application Chart는 기본 Helm Template을 바탕으로 직접 작성하였으며, Jenkins, Argo CD, Prometheus 등의 플랫폼 구성 요소는 기존 Chart를 운영 환경에 맞게 설정하여 사용했다.
 
-### 2.2 Chart 내부 구조
-
-대표 Application Chart의 주요 파일 구성은 다음과 같다.
-
-```text
-application-chart/
-├── Chart.yaml
-├── values.yaml
-├── values-custom.yaml
-└── templates/
-    ├── _helpers.tpl
-    ├── deployment.yaml
-    ├── service.yaml
-    ├── ingress.yaml
-    ├── configmap.yaml
-    ├── serviceaccount.yaml
-    ├── hpa.yaml
-    └── servicemonitor.yaml
-```
-
-| 파일 | 역할 |
-|---|---|
-| Chart.yaml | Chart 이름 및 버전 정보 |
-| values.yaml | 애플리케이션 기본 배포 설정 |
-| values-custom.yaml | 기본 설정에 대한 Override |
-| _helpers.tpl | 리소스 이름, Label 및 Selector 관리 |
-| deployment.yaml | 컨테이너 실행 및 Pod 구성 |
-| service.yaml | 애플리케이션 서비스 접근 설정 |
-| ingress.yaml | 외부 서비스 접근 및 ALB 연동 |
-| configmap.yaml | 애플리케이션 설정 관리 |
-| serviceaccount.yaml | ServiceAccount 구성 |
-| hpa.yaml | Pod 자동 확장 설정 |
-| servicemonitor.yaml | Prometheus 메트릭 수집 설정 |
-
 ## 3. 배포 설정 관리
 
 ### 3.1 기본 설정과 변경 설정 분리
@@ -102,31 +68,7 @@ image:
 
 Deployment Template에서는 이미지 저장소, Chart 이름, Branch 및 Tag를 조합하여 사용할 컨테이너 이미지를 지정했다.
 
-```yaml
-image: "{{ .Values.image.repository }}/{{ .Chart.Name }}/{{ .Values.image.branch }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
-```
-
 이를 통해 컨테이너 이미지가 변경되더라도 Deployment Template을 직접 수정하지 않고 이미지 Tag를 변경하여 배포할 수 있도록 구성했다.
-
-### 3.2 리소스 이름 및 Label 관리
-
-`_helpers.tpl`을 이용하여 Kubernetes 리소스의 이름, 공통 Label 및 Selector를 관리했다.
-
-```yaml
-{{- define "ami-service.selectorLabels" -}}
-app.kubernetes.io/name: {{ include "ami-service.name" . }}
-app.kubernetes.io/instance: {{ .Release.Name }}
-{{- end }}
-```
-
-Deployment와 Service에서 동일한 Helper Template을 참조하도록 구성했다.
-
-```yaml
-selector:
-  {{- include "ami-service.selectorLabels" . | nindent 4 }}
-```
-
-리소스별 이름 및 Label을 개별적으로 작성하지 않고 공통 Template에서 관리했다.
 
 ## 4. Deployment Template 구성
 
