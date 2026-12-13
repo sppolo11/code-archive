@@ -52,7 +52,7 @@ aws rds describe-db-instances \
 
 ### 3.2 스냅샷 생성 날짜 및 이름 관리
 
-이전 달의 날짜를 이용하여 생성 및 삭제 대상 스냅샷의 이름을 지정했다.
+날짜는 이번달과 저번달의 YYYY-MM을 이용하여 생성 및 삭제 대상 스냅샷의 이름을 지정했다.
 
 ```bash
 date=$(date "+%Y%m%d")
@@ -94,21 +94,13 @@ aws rds delete-db-snapshot \
 
 스냅샷 생성과 정리 작업을 하나의 스크립트에서 처리하여 월간 스냅샷을 관리했다.
 
-## 4. 주요 구현 및 운영 경험
-
-- AWS CLI 기반 RDS 인스턴스 목록 조회
-- 인스턴스별 월간 스냅샷 생성 자동화
-- 날짜 기반 스냅샷 Naming Rule 적용
-- 이전 달 스냅샷 정리 자동화
-- 스냅샷 생성 및 삭제 작업의 스크립트 통합
-
-## 5. 소스 코드
+## 4. 소스 코드
 
 | 소스 | 주요 기능 |
 |---|---|
 | [rdsSnapshot.sh](../../src/scripts/rdsSnapshot/rdsSnapshot.sh) | RDS 월간 스냅샷 생성 및 정리 |
 
-## 6. 관련 문서
+## 5. 관련 문서
 
 - [RDS 데이터 백업 및 과거 데이터 추출 자동화](./rds-data-backup.md)
 - [운영 자동화](./README.md)

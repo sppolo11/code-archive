@@ -2,7 +2,7 @@
 
 ## 1. 개요
 
-Amazon EKS 환경에서 서비스별 AWS 리소스 접근 권한을 분리하고, 애플리케이션에서 사용하는 인증 정보 및 그 외 Secret의 관리와 배포를 자동화했다.
+Amazon EKS 환경에서 서비스별 AWS 리소스 접근 권한을 분리하고, 애플리케이션에서 사용하는 DB 접속 정보 등의 민감정보를 AWS Secrets Manager에서 관리하고, Kubernetes Secret으로 동기화하도록 구성했다.
 
 초기에는 IRSA를 사용했으며, 이후 EKS Pod Identity를 이용한 권한 관리 방식도 구성했다.
 
@@ -25,7 +25,7 @@ AWS Secrets Manager와 External Secrets Operator를 연동하여 Kubernetes Secr
 
 Jenkins, AWS Load Balancer Controller, Cluster Autoscaler 등 AWS 리소스에 접근해야 하는 서비스의 권한을 ServiceAccount 단위로 분리했다.
 
-Worker Node의 IAM Role에 모든 권한을 부여하지 않고, 각 서비스에 필요한 IAM Role을 별도로 구성하여 SA에 부여했다.
+Worker Node의 IAM Role에 모든 권한을 부여하지 않고, 각 서비스에 필요한 IAM Role을 생성하고 ServiceAccount와 연결했다.
 
 | 서비스 | 접근 대상 | 사용 목적 |
 |---|---|---|
@@ -153,7 +153,6 @@ aws eks list-pod-identity-associations \
 | 자격증명 요청 | AWS STS | EKS Auth API |
 | IAM Trust Principal | OIDC Provider | pods.eks.amazonaws.com |
 | IAM Role 재사용 | 클러스터별 Trust 설정 필요 | 클러스터별 OIDC 설정 불필요 |
-| 자격증명 | 임시 자격증명 | 임시 자격증명 |
 
 EKS Pod Identity는 클러스터별 OIDC Provider 등록과 IAM Role의 Trust Policy 관리 작업을 줄일 수 있으며, 기존 IRSA 방식과 함께 사용할 수 있다.
 
@@ -345,7 +344,7 @@ clusterExternalSecret:
 
 External Secrets Operator를 통해 Kubernetes Secret이 갱신되더라도 환경변수로 Secret을 참조하는 기존 컨테이너에는 변경된 값이 자동으로 반영되지 않는다.
 
-Secret 및 ConfigMap 변경 시 애플리케이션을 자동으로 재배포하기 위해 Stakater Reloader를 사용했다.
+Secret 및 ConfigMap 변경 시 자동으로 Pod 재시작하기 위해 Stakater Reloader를 사용했다.
 
 Reloader는 Helm Chart로 구성하고 Argo CD ApplicationSet을 이용하여 배포했다.
 
@@ -367,7 +366,7 @@ reloader:
 
 ### 6.3 Deployment Annotation
 
-Secret 변경 시 재배포가 필요한 Deployment에 Reloader Annotation을 추가했다.
+Secret 변경 시 Pod 재시작이 필요한 Deployment에 Reloader Annotation을 추가했다.
 
 ```yaml
 metadata:
@@ -397,10 +396,3 @@ flowchart TD
     E -->|재배포 대상 아님| G[기존 Pod 유지]
     F --> H[변경된 Secret 적용]
 ```
-
-| 구분 | 관리 방식 |
-|---|---|
-| Secret 배포 대상 | Namespace Label |
-| Secret 생성 및 동기화 | ClusterExternalSecret, ExternalSecret |
-| Secret 변경 감지 | Reloader |
-| 애플리케이션 재배포 대상 | Deployment Annotation |

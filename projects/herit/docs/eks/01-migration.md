@@ -4,9 +4,9 @@
 
 기존 Amazon EC2 기반으로 운영하던 애플리케이션을 컨테이너 환경으로 전환하기 위해 kubeadm을 이용하여 Kubernetes Cluster를 직접 구축했다.
 
-Kubernetes 환경에서 애플리케이션 배포 및 HPA 기반 자동 확장을 구성하였으며, 기존 AWS Load Balancer와 Kubernetes 워크로드를 연동하는 과정에서 서비스 접근 및 Pod 배치 구조를 검토했다.
+Kubernetes 환경에서 애플리케이션 배포 및 HPA 기반 자동 확장을 구성하였으며, 기존 AWS Load Balancer와 Kubernetes에서 실행되는 애플리케이션을 연동하는 과정에서 서비스 접근 및 Pod 배치 구조를 검토했다.
 
-이후 AWS 서비스와의 연동 및 Kubernetes 운영 환경을 고려하여 구성 및 운영 편의성을 위해 Amazon EKS로 전환했다.
+이후 AWS Load Balancer 연동과 Worker Node 자동 확장 등을 고려하여 Amazon EKS로 전환했다.
 
 ### 주요 기술
 
@@ -33,7 +33,7 @@ flowchart TD
     Gateway --> C[EC2 - Application C]
 ```
 
-애플리케이션 배포 및 실행 환경을 Kubernetes 기반으로 관리하고, 워크로드의 리소스 사용량에 따른 자동 확장을 적용하기 위해 컨테이너 운영 환경을 구축했다.
+애플리케이션 배포 및 실행 환경을 Kubernetes 기반으로 관리하고, 애플리케이션의 리소스 사용량에 따른 Pod 자동 확장을 적용하기 위해 컨테이너 운영 환경을 구축했다.
 
 ## 3. kubeadm 기반 Kubernetes 구축
 
@@ -71,11 +71,9 @@ Kubernetes 내부에서 HPA를 통해 Pod Replica가 증가하는 것을 확인�
 
 ### 4.1 전환 배경
 
-Self-managed Kubernetes 환경에서 확인한 운영상의 요구사항을 바탕으로 Amazon EKS로 전환했다.
-
 주요 고려 사항은 다음과 같다.
 
-- AWS Load Balancer와 Kubernetes 워크로드 연동
+- AWS Load Balancer와 Kubernetes Service 및 Ingress 연동
 - 특정 Worker Node에 종속되지 않는 Pod 배치
 - HPA 기반 Pod 확장과 트래픽 분산 연계
 - AWS 기반 Worker Node 자동 확장
@@ -184,7 +182,7 @@ EKS 전환 이후에도 Worker Node 관리, 서비스 로그 저장, Auto Scalin
 | Pod 자동 확장 | HPA | HPA |
 | Worker Node 자동 확장 | 별도 구성 필요 | ASG 및 Cluster Autoscaler 연동 |
 | Load Balancer 연동 | 당시 운영 환경에 맞춘 별도 구성 | AWS Load Balancer Controller |
-| 서비스 배치 | 일부 애플리케이션의 노드 배치 제한 | 워크로드별 Scheduling 정책 |
+| 서비스 배치 | 일부 애플리케이션의 노드 배치 제한 | Node Affinity 및 Taint/Toleration을 이용한 Pod 배치 |
 | AWS 서비스 연동 | 개별 구성 | IAM, CSI Driver 등 EKS 연동 구성 |
 
 kubeadm 기반 Kubernetes 구축 경험을 바탕으로 AWS 환경에서 서비스 배포 및 운영에 필요한 구성 요소를 Amazon EKS에 적용했다.

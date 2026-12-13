@@ -36,7 +36,7 @@ Kubernetes 버전 업그레이드와 노드 교체 과정에서 발생하는 수
 
 - Launch Template 기반 EC2 인스턴스 생성
 - 노드 그룹 단위의 Worker Node 라이프사이클 관리
-- 워크로드 특성에 따른 노드 그룹 분리
+- 서비스 용도에 따른 노드 그룹 분리
 - 노드 그룹별 Desired / Min / Max Size 설정
 - Kubernetes Label 및 Taint 설정
 - Cluster Autoscaler를 이용한 노드 자동 확장 및 축소
@@ -60,7 +60,7 @@ Kubernetes 버전 업그레이드와 노드 교체 과정에서 발생하는 수
 
 - 기존의 Reserved Instance를 잘 활용하기 위해서 혼합 배치
 - CPU 사용량이 낮은 애플리케이션은 t 타입 인스턴스에 배치
-- 지속적인 CPU 사용이 필요한 워크로드는 CPU Credit의 영향을 고려하여 t 타입이 아닌 m 타입 인스턴스에 배치
+- 지속적인 CPU 사용이 필요한 애플리케이션은 CPU Credit의 영향을 고려하여 t 타입이 아닌 m 타입 인스턴스에 배치
 - 인스턴스 유형 및 노드 용도에 따라 Launch Template 분리
 - Launch Template 버전을 이용한 인스턴스 구성 변경 관리
 
@@ -102,9 +102,9 @@ kind: NodeConfig
 spec:
   cluster:
     apiServerEndpoint: <API_SERVER_ENDPOINT>
-    certificateAuthority: <Certificate>
-    cidr: 10.100.0.0/16
-    name: <Cluster_Name>
+    certificateAuthority: <CERTIFICATE>
+    cidr: <CLUSTER_CIDR>
+    name: <CLUSTER_NAME>
   kubelet:
     config:
       maxPods: 100
@@ -117,6 +117,8 @@ Content-Type: text/x-shellscript
 #!/bin/bash
 
 <Script 내용>
+
+--//--
 
 ```
 
@@ -160,20 +162,20 @@ cloudwatch=enabled
 Worker Node 생성 시 모니터링 환경도 함께 구성할 수 있도록 CloudWatch Agent 설치 및 Alarm 등록 작업을 User Data에 포함했다.
 
 - CloudWatch Agent 자동 설치 및 실행
-- CPU, Memory, Disk 사용량 모니터링
+- CPU, Memory, Disk 사용량 등 모니터링
 - CloudWatch Agent 설정 파일 자동 생성
 - AWS CLI를 이용한 CloudWatch Alarm 자동 등록
 - cloudwatch 변수에 따른 Alarm 등록 제어
 
 EC2 인스턴스 생성 이후 별도로 모니터링 설정과 Alarm을 등록해야 하는 반복 작업을 줄였다.
 
-Kubernetes 워크로드의 메트릭 및 로그 수집은 Prometheus와 Loki 기반으로 구성하고, EC2 Worker Node의 리소스 모니터링은 CloudWatch를 함께 활용했다.
+Kubernetes 환경의 메트릭 및 로그 수집은 Prometheus와 Loki 기반으로 구성하고, EC2 Worker Node의 리소스 모니터링은 CloudWatch를 함께 활용했다.
 
 ## 5. Kubernetes 버전 업그레이드 및 노드 교체
 
 Kubernetes v1.32에서 v1.33으로 업그레이드하는 과정에서 Worker Node 교체 작업을 수행했다.
 
-서비스 중단을 최소화하기 위해 신규 Worker Node의 클러스터 연결 및 Ready 상태를 확인한 뒤 기존 노드에 cordon과 drain을 적용하여 워크로드를 재배치했다.
+서비스 중단을 최소화하기 위해 신규 Worker Node의 클러스터 연결 및 Ready 상태를 확인한 뒤 기존 노드에 cordon과 drain을 적용하여 애플리케이션 Pod를 재배치했다
 
 ```bash
 # 신규 노드 상태 확인
@@ -182,7 +184,7 @@ kubectl get nodes -o wide
 # 기존 노드의 신규 Pod 스케줄링 제한
 kubectl cordon <OLD_NODE>
 
-# 기존 노드의 워크로드 제거 및 재배치
+# 기존 노드의 Pod Eviction
 kubectl drain <OLD_NODE> \
   --ignore-daemonsets \
   --delete-emptydir-data
@@ -191,7 +193,7 @@ kubectl drain <OLD_NODE> \
 kubectl delete node <OLD_NODE>
 ```
 
-Self-managed Node에서는 신규 EC2 생성, 클러스터 연결, 워크로드 재배치 및 기존 노드 제거 작업을 직접 수행해야 했다.
+Self-managed Node에서는 신규 EC2 생성, 클러스터 연결, Pod 재배치 및 기존 노드 제거 작업을 직접 수행해야 했다.
 
 이러한 반복 작업과 Kubernetes 버전 업그레이드에 따른 노드 관리 부담을 줄이기 위해 Managed Node Group 기반으로 변경했다.
 
@@ -204,5 +206,3 @@ Self-managed Node에서는 신규 EC2 생성, 클러스터 연결, 워크로드 
 | 환경 설정 | AMI 기반 환경 구성 | User Data 기반 자동화 |
 | 인스턴스 설정 | 개별 EC2 구성 | Launch Template |
 | 노드 교체 | 수동 생성 및 교체 | Managed Node Group 기반 관리 |
-
-노드 생성에 필요한 설정을 Launch Template과 User Data로 관리하고, 노드 그룹별 운영 정책을 분리하여 Worker Node의 생성 및 관리 방식을 개선했다.

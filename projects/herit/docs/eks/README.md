@@ -23,7 +23,7 @@ EKS 전환 이후 Cluster 및 Worker Node 구성, Auto Scaling, 서비스별 Pod
 | Secret 관리 | AWS Secrets Manager, External Secrets Operator, Reloader |
 | 배포 | Helm, Argo CD |
 
-## 2. 전체 아키텍처
+## 2. EKS 주요 구성 요소
 
 ```mermaid
 flowchart TB
@@ -114,7 +114,7 @@ flowchart TB
 - AWS Secrets Manager와 External Secrets Operator 연동
 - ClusterExternalSecret 및 Namespace Label을 이용한 공통 Secret 배포
 - Secret 관리를 위한 Helm Custom Template 작성
-- Reloader를 이용한 Secret 변경 시 애플리케이션 자동 재배포
+- Reloader를 이용한 Secret 변경 시 Pod 자동 재시작
 
 ## 4. 상세 문서
 
@@ -125,7 +125,7 @@ flowchart TB
 | [Worker Node 구성 및 운영](./03-worker-node.md) | Node Group, Launch Template, User Data, 노드 교체 |
 | [Auto Scaling 및 Scheduling](./04-scaling.md) | HPA, Cluster Autoscaler, Scale-down, Pod 배치 관리 |
 | [Storage 구성 및 운영](./05-storage.md) | EBS, EFS, 로그 저장 구조 변경, S3 로그 백업 |
-| [Networking 및 Load Balancer](./06-networking.md) | ALB, NLB, Ingress, 서비스 연동 및 장애 해결 |
+| [Network 및 Load Balancer](./06-network.md) | ALB, NLB, Ingress, 서비스 연동 및 장애 해결 |
 | [Security 및 Secret 관리](./07-security.md) | IAM, IRSA, Pod Identity, External Secrets, Reloader |
 
 CI/CD, Helm Chart, GitOps, Monitoring 및 Logging 구성은 각 업무 영역의 상세 문서에서 별도로 설명한다.

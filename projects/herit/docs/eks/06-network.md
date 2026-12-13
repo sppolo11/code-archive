@@ -101,23 +101,13 @@ ALB의 주요 설정은 Kubernetes Ingress Annotation을 이용하여 관리했�
 | group.order | Ingress Group 내 규칙 우선순위 |
 | target-group-attributes | Target Group 세부 설정 |
 
-### ### 3.3 Ingress Group
+### 3.3 Ingress Group
 
 초기에는 여러 서비스에서 하나의 ALB를 사용하기 위해 각 Ingress에 동일한 ALB 이름을 설정했다.
 
 하지만 Ingress를 추가하는 과정에서 기존 ALB가 삭제되고 새로운 ALB가 생성되는 문제가 발생했다.
 
 원인을 분석하는 과정에서 ALB 이름만 동일하게 설정해서는 하나의 ALB를 공유할 수 없다는 것을 확인했다. 이후 Ingress Group이라는 기능을 알게 되어 바로 적용했고, 문제를 해결했다.
-
-```yaml
-annotations:
-  alb.ingress.kubernetes.io/group.name: shared-alb
-  alb.ingress.kubernetes.io/group.order: "10"
-```
-
-동일한 `group.name`을 사용하는 Ingress는 하나의 ALB를 공유하며, `group.order`를 이용하여 Listener Rule의 우선순위를 설정할 수 있다.
-
-Ingress Group을 적용한 이후 서비스별 Ingress와 Target Group을 개별적으로 관리하면서 하나의 ALB를 공유할 수 있었다.
 
 ```yaml
 annotations:

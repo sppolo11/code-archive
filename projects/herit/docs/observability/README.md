@@ -93,8 +93,6 @@ singleBinary:
   replicas: 0
 ```
 
-Write, Read, Backend를 각각 하나의 Replica로 구성했다.
-
 로그 수신과 조회를 별도의 구성 요소에서 처리하고, 각 구성 요소의 리소스 설정을 개별적으로 관리했다.
 
 ### 3.2 Amazon S3 기반 로그 저장
@@ -213,21 +211,11 @@ chunksCache:
   defaultValidity: 10m
 ```
 
-로그 수신, 조회 및 캐시 관련 설정을 Helm values에서 관리했다.
-
 ## 4. Promtail 구성
 
 ### 4.1 DaemonSet 기반 로그 수집
 
-Promtail은 DaemonSet으로 구성하여 애플리케이션이 실행되는 Worker Node에서 로그를 수집하도록 했다.
-
-```yaml
-daemonset:
-  enabled: true
-
-deployment:
-  enabled: false
-```
+Promtail은 DaemonSet으로 배포하여 애플리케이션이 실행되는 Worker Node에서 로그를 수집하도록 구성했다.
 
 Node Affinity를 이용하여 로그 수집이 필요한 애플리케이션 Worker Node에 Promtail을 배치했다.
 
@@ -362,13 +350,11 @@ Loki 구성 요소의 역할에 따라 CPU 및 Memory Requests/Limits를 개별�
 - 불필요하게 긴 기간의 로그를 한 번에 조회하는 작업 최소화
 - 개발자에게 로그 조회 방식 안내
 
-단순히 메모리 용량을 늘리는 것뿐 아니라 실제 로그 조회 과정에서 불필요한 처리량을 줄이는 방향으로 운영 방식을 변경했다.
-
 ### 6.5 개선 결과 및 비용 관리
 
 Loki 전용 Worker Node 구성, Memory Requests/Limits 조정 및 로그 조회 방식 개선 이후 OOMKilled 발생 빈도가 감소했다.
 
-Loki 전용 Worker Node는 지속적으로 운영되는 인프라였기 때문에 r5.large 인스턴스에 대해 1년 약정 EC2 Reserved Instance를 구매하여 운영 비용을 관리했다.
+Loki 전용 Worker Node는 상시 운영되므로 EC2 r5.large 인스턴스에 대해 1년 약정 Reserved Instance를 구매하여 비용을 절감했다.
 
 ## 7. 배포 및 구성 관리
 
@@ -384,20 +370,7 @@ flowchart LR
 
 Loki의 저장소, 보관 정책, 리소스 설정과 Promtail의 로그 수집 경로 및 Label 설정을 Helm values에서 관리했다.
 
-## 8. 주요 구현 및 운영 경험
-
-- Loki Simple Scalable 기반 로그 수집 및 조회 환경 구축
-- Amazon S3 기반 로그 저장 및 TSDB Index 구성
-- Compactor 기반 로그 보관 정책 관리
-- Promtail DaemonSet 및 hostPath 기반 애플리케이션 로그 수집
-- 파일 경로와 정규표현식을 활용한 로그 Label 구성
-- Grafana 및 LogQL 기반 서비스별 로그 조회
-- Loki OOMKilled 대응 및 전용 Worker Node 구성
-- 구성 요소별 리소스 설정 및 로그 조회 방식 개선
-- EC2 Reserved Instance를 활용한 운영 비용 관리
-- Argo CD 기반 로그 수집 환경 배포 및 구성 관리
-
-## 9. 관련 문서
+## 8. 관련 문서
 
 | 문서 | 주요 내용 |
 |---|---|

@@ -23,10 +23,10 @@
 
 ### 2.1 EKS Auto Mode 미사용
 
-Kubernetes의 전반적인 관리 및 비용을 직접 제어하기 위해 EKS Auto Mode를 사용하지 않았다.
+Worker Node의 Instance Type, Launch Template 및 Auto Scaling 설정을 직접 관리하고, Auto Mode 사용에 따른 추가 비용을 고려하여 EKS Auto Mode를 사용하지 않았다.
 
 - Managed Node Group 및 Launch Template을 이용한 Worker Node 구성
-- 애플리케이션 특성에 따른 노드 그룹 분리
+- 서비스 용도에 따른 노드 그룹 분리
 - HPA 및 Cluster Autoscaler를 이용한 자동 확장
 - 운영 환경에 필요한 Add-on 직접 선정 및 관리
 - Auto Mode 사용에 따른 추가 비용 고려
@@ -40,13 +40,6 @@ Kubernetes의 전반적인 관리 및 비용을 직접 제어하기 위해 EKS A
 - NAT Gateway를 통한 외부 네트워크 통신
 
 Worker Node는 운영 비용과 서비스 특성을 고려하여 특정 AZ를 중심으로 배치하였으며, 필요에 따라 Multi-AZ로 확장할 수 있도록 구성했다.
-
-### 2.3 인증 및 암호화
-
-- EKS Cluster IAM Role을 통한 AWS 리소스 접근 권한 구성
-- EKS API 및 aws-auth ConfigMap을 이용한 클러스터 인증
-- 클러스터 관리자 접근 권한 설정
-- KMS 기반 봉투 암호화를 통한 etcd 저장 데이터 보호
 
 ## 3. Add-on 및 주요 컴포넌트
 
@@ -64,7 +57,7 @@ Worker Node는 운영 비용과 서비스 특성을 고려하여 특정 AZ를 �
 
 ## 4. 모니터링 및 로그 수집
 
-EKS 기본 CloudWatch 연계 대신 Kubernetes 환경을 중심으로 모니터링 및 로그 수집 환경을 구성했다.
+EKS의 메트릭 및 로그 수집은 Prometheus, Grafana, Promtail, Loki를 이용하여 구성했다.
 
 - Prometheus를 이용한 메트릭 수집
 - Grafana를 이용한 모니터링 대시보드 구성

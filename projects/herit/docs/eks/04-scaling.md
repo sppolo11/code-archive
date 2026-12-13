@@ -4,8 +4,6 @@
 
 애플리케이션의 Pod 수를 자동으로 조절하기 위해 HPA를 구성하고, Worker Node의 추가 및 삭제를 자동화하기 위해 Cluster Autoscaler를 구성했다.
 
-기존 Reserved Instance 구매 현황과 서비스별 리소스 사용 특성에 따라 노드 그룹을 분리하고, Node Affinity와 Taint/Toleration을 이용하여 서비스별 Pod 배치 위치를 관리했다.
-
 ### 주요 기술
 
 | 구분 | 기술 |
@@ -100,7 +98,6 @@ extraArgs:
 Scale-down은 실제 CPU 및 Memory 사용량이 아닌 Pod의 Resource Requests를 기준으로 판단하기 때문에, Requests가 과도하게 설정되어 있으면 실제 사용량이 낮더라도 노드가 축소되지 않을 수 있다.
 
 Scale-down 후보가 되더라도 기존 Pod를 다른 노드에 배치할 수 없거나 PodDisruptionBudget 등의 제약이 있는 경우 노드가 삭제되지 않을 수 있다.
-(*PodDisruptionBudget : 노드 점검이나 교체 과정에서 서비스의 Pod가 한꺼번에 종료되는 것을 제한하는 Kubernetes 리소스)
 
 ### 3.3 Scale-down 시간 설정
 
@@ -132,9 +129,8 @@ extraArgs:
 
 기존 Reserved Instance 구매 현황과 서비스별 CPU 및 Memory 사용 특성에 맞춰 Instance Type을 선택했다.
 
-- 서비스 용도별 Managed Node Group 구성
 - 노드 그룹별 Instance Type 및 Launch Template 관리
-- T 계열(Burstable) 및 M 계열(General Purpose) 인스턴스 구분
+- T 계열 및 M 계열 인스턴스 구분
 - 노드 그룹별 최소 및 최대 노드 수 설정
 
 ### 4.2 Label 및 Taint

@@ -78,21 +78,11 @@ flowchart LR
 
 생성된 CSV 파일은 gzip으로 압축했다.
 
-```bash
-gzip -9 "${data_dir}/${table}_${b4_date}.csv"
-```
-
 압축된 파일을 S3에 업로드하여 장기간의 운영 데이터를 보관할 수 있도록 했다.
 
 ### 3.3 Amazon S3 백업
 
 AWS CLI를 이용하여 압축된 CSV 파일을 S3에 업로드했다.
-
-```bash
-aws s3 cp \
-    "${data_dir}/${table}_${b4_date}.csv.gz" \
-    "s3://<BACKUP_BUCKET>/<BACKUP_PATH>/"
-```
 
 서비스, 테이블 및 날짜를 기준으로 백업 데이터를 구분하여 이후 특정 기간의 데이터를 추출할 때 필요한 파일을 찾을 수 있도록 구성했다.
 
@@ -240,24 +230,14 @@ flowchart TD
 | JOIN 데이터 추출 | 요청 시마다 DB 적재 및 JOIN | 사전 생성된 JOIN 결과 활용 |
 | 데이터 제공 | 요청마다 반복적인 데이터 준비 | 백업 및 가공 데이터 재사용 |
 
-## 8. 주요 구현 및 운영 경험
-
-- RDS 운영 데이터의 일일 CSV 백업 자동화
-- gzip 및 AWS CLI 기반 S3 백업
-- Slack 기반 백업 결과 및 파일 용량 확인
-- 기간별 과거 데이터 다운로드 및 추출 자동화
-- MariaDB LOAD DATA 기반 백업 데이터 적재
-- Raw 데이터와 JOIN 데이터의 처리 방식 구분
-- 반복적인 데이터 요청에 대응하기 위한 JOIN 결과 사전 생성 및 백업
-
-## 9. 소스 코드
+## 8. 소스 코드
 
 | 소스 | 주요 기능 |
 |---|---|
 | [rdsDataBackup](../../src/scripts/rdsDataBackup/) | RDS 데이터 추출, 압축, S3 백업 및 Slack 알림 |
 | [restoreData](../../src/scripts/restoreData/) | 기간별 백업 파일 다운로드, 데이터 추출 및 DB 적재 |
 
-## 10. 관련 문서
+## 19. 관련 문서
 
 - [RDS 스냅샷 관리 자동화](./rds-snapshot.md)
 - [Redshift 분석용 데이터 전달 자동화](./redshift-data-export.md)

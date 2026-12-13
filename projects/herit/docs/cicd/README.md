@@ -43,7 +43,7 @@ CodePipeline을 중심으로 각 단계를 연결하고, CodeBuild의 `buildspec
 
 **3. CodeBuild 테스트 환경 처리**
 
-사내 개발 환경에서는 DB와 Kafka 접속에 사설 IP 주소를 사용했으나, AWS CodeBuild에서는 사설IP로 접근하지 못했음.
+사내 개발 환경에서는 DB와 Kafka 접속에 사설 IP 주소를 사용했으나, 당시 CodeBuild 실행 환경에서는 사내 DB 및 Kafka의 사설 IP 주소로 접근할 수 없었음.
 
 Maven Test 과정에서 개발 DB 및 Kafka 연결이 필요했기 때문에 빌드 시작 전 원본 config 파일을 별도로 보관하고, CodeBuild에서 접근 가능한 공인 IP주소로 접속 정보를 변경.
 
@@ -105,7 +105,7 @@ CodeDeploy 배포 자체는 성공했으나 이후 애플리케이션에서 문�
 
 Kubernetes 환경에서는 Jenkins를 이용하여 애플리케이션 빌드 및 테스트, 컨테이너 이미지 생성과 배포 설정 변경을 자동화함.
 
-Jenkins는 빌드와 이미지 관리, Helm 배포 설정 변경을 담당하고, Argo CD는 Git 저장소의 설정을 기준으로 Kubernetes 리소스를 동기화하도록 역할을 구분.
+Jenkins는 애플리케이션 빌드, Docker 이미지 생성 및 ECR 업로드, Helm values 파일의 이미지 태그 변경을 담당하고, Argo CD는 Git 저장소의 Helm Chart를 기준으로 애플리케이션을 배포하도록 구성.
 
 Kubernetes로 이관하지 않은 기존 서비스는 기존 레거시 배포용 패키지를 생성하여 S3에 업로드하는 방식을 유지함.
 
@@ -166,7 +166,7 @@ Jenkins Pipeline에서 애플리케이션 소스 코드를 Checkout한 후 Maven
 
 **3. 기존 서버 기반 서비스의 배포 패키지 관리**
 
-Kubernetes로 마이그레이션하지 않은 서비스는 기존 레거시 서버 환경에서 사용할 수 있도록 JAR 파일, 실행 스크립트, 환경 설정 파일 등을 배포 패키지로 구성.
+Kubernetes로 마이그레이션하지 않은 서비스는 JAR 파일, 실행 스크립트, 환경 설정 파일을 기존 서버 배포용 패키지로 구성.
 
 서비스와 브랜치에 따라 배포 설정 및 실행 스크립트를 준비하고, 생성된 배포 패키지를 Amazon S3에 업로드하였음.
 
@@ -209,11 +209,9 @@ Jenkins Pipeline에서는 Helm 설정 변경 후 Argo CD CLI를 이용하여 애
 - 배포 상태가 정상으로 전환되지 않으면 Sync 및 Health 상태 조회
 - 배포 확인 실패 시 Jenkins Pipeline 실패 처리
 
-이를 통해 빌드부터 Kubernetes 배포 상태 확인까지 하나의 Pipeline에서 관리함.
-
 **8. Slack 빌드·배포 알림**
 
-Jenkins Pipeline의 주요 단계별 성공 및 실패 결과를 Slack으로 알림 전송하도록 함.
+Jenkins Pipeline의 주요 단계별 성공 및 실패 결과를 Slack으로 전송하도록 함.
 
 애플리케이션 테스트, Docker 이미지 빌드, 이미지 보안 검사, ECR 업로드, Helm 설정 변경, Argo CD 배포  단계별 알림 적용.
 

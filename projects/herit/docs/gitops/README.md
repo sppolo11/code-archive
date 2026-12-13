@@ -6,9 +6,9 @@ Amazon EKS 환경에서 애플리케이션 배포 및 Kubernetes 리소스 관�
 
 애플리케이션별 Helm Chart를 Git 저장소에서 관리하고, Argo CD가 Helm Chart를 기반으로 Kubernetes 리소스를 배포하고 동기화하도록 구성했다.
 
-초기에는 ApplicationSet을 이용하여 여러 애플리케이션을 자동 생성하고 관리하였으며, 이후 서비스별 운영 요구사항에 따라 개별 Application 방식도 적용했다.
+초기에는 ApplicationSet을 이용하여 여러 Application을 자동 생성하고 관리하였으며, 이후 자동 동기화 정책과 배포 설정을 서비스별로 변경하기 위해 개별 Application 방식도 적용했다.
 
-Jenkins Pipeline과 연동하여 애플리케이션 빌드, 컨테이너 이미지 생성, Helm Chart 변경 및 Argo CD Application 동기회 맟 상태 확인까지 자동화했다.
+Jenkins Pipeline과 연동하여 애플리케이션 빌드, 컨테이너 이미지 생성, Helm Chart 변경 및 Argo CD Application 동기화 맟 상태 확인까지 자동화했다.
 
 ### 주요 기술
 
@@ -81,7 +81,7 @@ AWS Load Balancer Controller를 이용하여 Argo CD Server의 Ingress를 구성
 
 고정 IP 접근이 필요한 환경에서는 EIP, NLB 및 ALB를 연동했다.
 
-Load Balancer 및 Health Check 구성은 [Networking 및 Load Balancer](../eks/06-networking.md) 문서에서 설명한다.
+Load Balancer 및 Health Check 구성은 [Networking 및 Load Balancer](../eks/06-network.md) 문서에서 설명한다.
 
 ### 3.4 Git Repository 및 인증 정보 관리
 
@@ -185,7 +185,7 @@ ApplicationSet은 여러 Application을 동일한 정책으로 생성하고 관�
 
 그러나 운영 과정에서 특정 애플리케이션의 자동 동기화를 일시적으로 중지하거나 배포 설정을 개별적으로 변경해야 하는 경우가 있었다.
 
-ApplicationSet에서 생성한 Application은 ApplicationSet Controller의 관리 대상이므로, Application에서 직접 변경한 설정이 다시 ApplicationSet의 정의에 따라 반영될 수 있었다.
+ApplicationSet에서 생성한 Application의 설정을 Argo CD에서 직접 제어하더라도 ApplicationSet Controller에 의해 기존 설정으로 되돌아가거나 적용되지 않았다.
 
 서비스별 배포 정책과 개별 제어가 필요한 환경에서는 Application을 직접 관리하는 방식으로 변경했다.
 
@@ -257,7 +257,7 @@ syncPolicy:
 | prune | Git에서 제거된 관리 대상 리소스 삭제 |
 | selfHeal | 클러스터에서 변경된 리소스를 Git에 정의된 상태로 복구 |
 
-Git 저장소와 Kubernetes 리소스 간 Helm Chart 차이를 관리하고, Git에 저장된 Helm Chart대로  배포 상태를 유지하도록 구성했다.
+Git 저장소의 Helm Chart와 실제 Kubernetes 리소스의 상태를 비교하고, 차이가 발생하면 자동으로 Git 저장소 기준으로 동기화하도록 구성했다.
 
 ### 6.2 Sync Wave
 
@@ -309,8 +309,6 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 ```
-
-Application 삭제 시 해당 Application이 관리하는 Kubernetes 리소스의 삭제 여부를 고려하여 Finalizer를 관리했다.
 
 ## 7. Jenkins Pipeline 연동
 
@@ -384,25 +382,9 @@ argocd app wait "${SERVICE}" \
 
 Jenkins Pipeline의 실행 결과에 따라 배포 성공 및 실패 정보를 Slack으로 전달했다.
 
-소스 코드 변경부터 애플리케이션 빌드, 컨테이너 이미지 생성, Helm Chart 변경 및 Kubernetes 배포 상태 확인까지 하나의 Pipeline으로 연결했다.
-
 Jenkins Pipeline의 세부 구성은 CI/CD 문서에서 별도로 설명한다.
 
-## 8. 주요 구현 및 운영 경험
-
-- Helm Chart 기반 Argo CD 구축 및 운영
-- Git Repository 인증 정보 및 접근 권한 관리
-- Git Directory Generator 기반 Application 자동 생성
-- 업무 영역별 ApplicationSet 구성
-- 서비스별 운영 정책을 고려한 개별 Application 관리
-- Automated Sync, Prune 및 Self Heal 구성
-- Sync Wave 기반 Kubernetes 리소스 배포 순서 관리
-- Reloader 연동 및 외부 Controller 변경 사항 관리
-- Jenkins Pipeline 기반 Helm Chart 이미지 Tag 변경 자동화
-- Argo CD CLI 기반 Sync 및 배포 상태 확인
-- Slack 기반 배포 결과 알림
-
-## 9. 관련 문서
+## 8. 관련 문서
 
 | 문서 | 주요 내용 |
 |---|---|

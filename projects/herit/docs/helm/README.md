@@ -4,9 +4,7 @@
 
 기존 EC2 환경에서 운영하던 애플리케이션을 Amazon EKS로 전환하면서 Kubernetes 배포 설정을 Helm Chart로 관리했다.
 
-`helm create`로 생성한 기본 Chart를 바탕으로 애플리케이션별 배포 템플릿을 작성하고, 서비스 실행 환경과 운영에 필요한 설정을 변경, 추가했다.
-
-애플리케이션별 Helm Chart를 직접 작성하고, values.yaml & values-custom.yaml 파일을 통해 서비스별 배포 설정을 관리했다.
+helm create로 생성한 기본 Chart를 바탕으로 애플리케이션별 배포 템플릿을 직접 작성하고, values.yaml과 values-custom.yaml을 통해 서비스별 배포 설정을 관리했다.
 
 작성한 Chart는 초기 배포  테스트를 거쳐 Argo CD에 등록하고 GitOps 기반으로 운영했다.
 
@@ -129,16 +127,7 @@ Deployment의 RollingUpdate 전략과 컨테이너 종료 대기 시간을 value
 
 애플리케이션별 CPU 및 Memory 사용량을 고려하여 Resource Requests와 Limits를 설정했다.
 
-```yaml
-{{- with .Values.resources }}
-resources:
-  {{- toYaml . | nindent 12 }}
-{{- end }}
-```
-
-Resource 설정을 Deployment Template과 분리하여 애플리케이션별로 관리했다.
-
-### 4.5 Workload Scheduling
+### 4.5 Pod Scheduling
 
 애플리케이션의 리소스 특성과 Worker Node의 용도를 고려하여 Pod 배치 정책을 구성했다.
 
@@ -158,17 +147,11 @@ affinity:
 
 Affinity 사용 여부는 values에서 관리하고, 활성화된 경우에만 Deployment에 해당 설정이 반영되도록 구성했다.
 
-Worker Node 구성 및 배치 정책은 [EKS Auto Scaling 및 Scheduling](../eks/scaling.md) 문서에서 설명한다.
+Worker Node 구성 및 배치 정책은 [EKS Auto Scaling 및 Scheduling](../eks/04-scaling.md) 문서에서 설명한다.
 
 ### 4.6 HPA 및 Replica 관리
 
 애플리케이션별 HPA 사용 여부를 설정할 수 있도록 구성했다.
-
-```yaml
-{{- if not .Values.autoscaling.enabled }}
-replicas: {{ .Values.replicaCount }}
-{{- end }}
-```
 
 HPA가 활성화된 경우 Deployment에서 고정 Replica 설정을 제외하고, HPA가 비활성화된 경우에는 values에 지정된 Replica 수를 사용하도록 구성했다.
 
@@ -220,7 +203,7 @@ AWS Load Balancer Controller와 연동하여 다음과 같은 ALB 관련 설정�
 
 Ingress Group을 이용하여 여러 애플리케이션이 하나의 ALB를 공유할 수 있도록 구성했다.
 
-AWS Load Balancer 연동 및 운영 경험은 [EKS Networking](../eks/networking.md) 문서에서 설명한다.
+AWS Load Balancer 연동 및 운영 경험은 [EKS Networking](../eks/06-network.md) 문서에서 설명한다.
 
 ## 6. Volume 및 Sidecar 구성
 
@@ -250,7 +233,7 @@ volumeMounts:
 
 서비스 로그 저장 방식이 변경되었을 때도 애플리케이션별 Volume 설정을 변경하여 hostPath 기반 로그 저장 구조를 적용했다.
 
-스토리지 구성 변경 배경은 [EKS Storage 구성 및 운영](../eks/storage.md) 문서에서 설명한다.
+스토리지 구성 변경 배경은 [EKS Storage 구성 및 운영](../eks/05-storage.md) 문서에서 설명한다.
 
 ### 6.2 Sidecar Container
 
@@ -290,7 +273,7 @@ Deployment에서는 env 및 envFrom 설정을 이용하여 애플리케이션 �
 
 ServiceAccount의 생성 여부, 이름 및 Annotation을 관리하여 AWS IAM Role 연동에 활용했다.
 
-AWS 접근 권한 및 Secret 관리 구성은 [EKS Security](../eks/security.md) 문서에서 설명한다.
+AWS 접근 권한 및 Secret 관리 구성은 [EKS Security](../eks/07-security.md) 문서에서 설명한다.
 
 ### 7.3 Secret 변경 반영
 
@@ -340,20 +323,8 @@ flowchart LR
 
 CI/CD 파이프라인 및 Argo CD 운영 구성은 별도의 상세 문서에서 설명한다.
 
-## 10. 주요 구현 내용
-
-- 애플리케이션별 Helm Chart 직접 작성 및 운영
-- 기본 배포 설정과 이미지 Tag 변경 설정 분리
-- 공통 Helper Template을 이용한 리소스 이름 및 Label 관리
-- Health Check, Lifecycle 및 Resource 설정 관리
-- HPA 활성화 여부에 따른 Replica 설정 분리
-- Node Affinity 및 Toleration 기반 Workload Scheduling
-- Service 및 Ingress 기반 AWS Load Balancer 연동
-- Volume Mount 및 Sidecar Container 설정 관리
-- ServiceAccount 및 Secret 변경 반영 설정
-- ServiceMonitor 기반 Prometheus 메트릭 수집 연동
-- Argo CD Sync Wave 및 GitOps 기반 배포 관리
-
-## 11. 소스 코드
+## 10. 소스 코드
 
 Application별 Helm Chart와 플랫폼 구성에 사용한 Helm Chart는 소스 코드 영역에서 관리한다.
+
+- [Application 및 Platform Helm Charts](../../src/helm/helm-charts/)

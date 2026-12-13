@@ -117,12 +117,10 @@ kube-prometheus-stack에서 제공하는 메트릭 수집 구성을 이용하여
 |---|---|
 | Worker Node | CPU, Memory, Disk, Network |
 | Pod | CPU, Memory 사용량 및 실행 상태 |
-| Deployment | Replica 및 Workload 상태 |
+| Deployment | Replica 수 및 Deployment 상태 |
 | Namespace | 리소스 사용량 |
 | Persistent Volume | 스토리지 사용량 |
 | Kubernetes 구성 요소 | API Server, CoreDNS, Kubelet 등 |
-
-Node별 시스템 리소스 사용량과 Kubernetes 워크로드 상태를 Grafana에서 함께 확인할 수 있도록 구성했다.
 
 ### 4.2 ServiceMonitor 기반 애플리케이션 메트릭 수집
 
@@ -213,46 +211,17 @@ prometheus:
 
 Prometheus Pod가 재생성되더라도 기존 Persistent Volume의 메트릭 데이터를 유지할 수 있도록 구성했다.
 
-메트릭 보관 기간과 스토리지 용량은 운영 환경에 맞게 설정했다.
-
 EBS 및 Persistent Volume 구성은 [Storage 구성 및 운영](../eks/05-storage.md) 문서에서 설명한다.
 
 ## 6. Grafana 구성
 
 ### 6.1 Datasource 연동
 
-Grafana에서 Prometheus 메트릭과 Loki 로그를 함께 확인할 수 있도록 Datasource를 구성했다.
-
-Prometheus는 kube-prometheus-stack에서 제공하는 기본 Datasource 설정을 활용했다.
-
-```yaml
-grafana:
-  sidecar:
-    datasources:
-      enabled: true
-      defaultDatasourceEnabled: true
-      isDefaultDatasource: true
-      name: Prometheus
-      uid: Prometheus
-```
-
-Prometheus를 기본 Datasource로 사용하고, Loki를 연동하여 애플리케이션 로그도 Grafana에서 조회할 수 있도록 구성했다.
+Prometheus는 kube-prometheus-stack에서 제공하는 기본 Datasource 설정을 사용하고, Loki를 추가로 연동하여 Grafana에서 메트릭과 애플리케이션 로그를 함께 조회할 수 있도록 구성했다.
 
 ### 6.2 Kubernetes Dashboard
 
-Grafana Dashboard를 이용하여 Kubernetes Cluster 및 Workload 상태를 확인했다.
-
-주요 모니터링 항목은 다음과 같다.
-
-- Cluster 전체 리소스 사용량
-- Worker Node별 CPU, Memory 및 Disk 사용량
-- Namespace별 리소스 사용량
-- Pod 및 Workload별 리소스 사용량
-- Persistent Volume 사용량
-- Kubernetes 구성 요소 상태
-- Prometheus 메트릭 수집 상태
-
-Node와 Pod의 리소스 사용량을 비교하고, 애플리케이션별 리소스 설정 및 Worker Node 운영에 활용했다.
+kube-prometheus-stack에서 제공하는 기본 Dashboard를 활용하여 Worker Node와 Pod의 리소스 사용량을 확인하고, 애플리케이션별 Resource Requests/Limits 설정 및 Worker Node 운영에 활용했다.
 
 ### 6.3 Dashboard 파일 관리
 
@@ -367,21 +336,7 @@ flowchart LR
 
 Prometheus 설정, 메트릭 수집 대상 및 Grafana Dashboard 파일을 Helm Chart와 함께 관리했다.
 
-## 9. 주요 구현 및 운영 경험
-
-- Prometheus 및 Grafana 개별 설치 환경에서 kube-prometheus-stack 기반으로 전환
-- Monitoring 전용 Worker Node 배치
-- Kubernetes Node, Pod 및 Workload 메트릭 수집
-- ServiceMonitor 기반 애플리케이션 메트릭 수집
-- additionalScrapeConfigs 기반 외부 시스템 메트릭 수집
-- Amazon EBS 기반 Prometheus 메트릭 영속 저장
-- Grafana Dashboard 및 Datasource 구성
-- Dashboard JSON 파일 및 Provisioning 설정 관리
-- Alertmanager 기반 Slack 알림 연동 테스트
-- AWS CloudWatch 기반 운영 알림 관리
-- Argo CD ApplicationSet 기반 모니터링 구성 관리
-
-## 10. 관련 문서
+## 9. 관련 문서
 
 | 문서 | 주요 내용 |
 |---|---|

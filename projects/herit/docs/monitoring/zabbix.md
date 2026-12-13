@@ -101,9 +101,7 @@ UserParameter=gateway01.rate,cat /zabbix/result/RATE_GATEWAY01.txt
 
 DB 조회 및 수신율 계산 작업은 Cron으로 주기적으로 실행하고, Zabbix Agent에서는 계산된 결과 파일만 조회하도록 구성했다.
 
-이를 통해 메트릭 수집 과정과 DB 조회 및 데이터 처리 작업을 분리했다.
-
-E-Gateway 상태 점검, 데이터 수신율 계산 및 Slack 알림 자동화에 대한 세부 구현은 [E-Gateway 모니터링 자동화](../automation/gateway-monitoring.md) 문서에서 설명한다.
+E-Gateway 상태 점검, 데이터 수신율 계산 및 Slack 알림 자동화에 대한 세부 구현은 [E-Gateway 모니터링 자동화](../ops-automation/e-gateway-monitoring.md) 문서에서 설명한다.
 
 ## 5. Grafana 연동
 
@@ -113,16 +111,9 @@ E-Gateway별 데이터 수신율과 마지막 데이터 수신 시각을 하나�
 
 운영 담당자가 개별 서버에 접속하거나 DB를 직접 조회하지 않고도 데이터 수신 상태를 확인할 수 있도록 했다.
 
-## 6. 주요 구현 및 운영 경험
+Grafana Dashboard를 운영팀과 공유하여 E-Gateway 데이터 수신 상태에 대한 초기 점검 업무 역할을 재정의했다.
 
-- Linux 서버 기반 Zabbix 모니터링 환경 구축
-- Zabbix Agent, Host Group 및 Template 구성
-- UserParameter 기반 사용자 정의 메트릭 수집
-- Shell Script 및 DB 조회 결과를 활용한 서비스 모니터링
-- Grafana Datasource 및 Dashboard 연동
-- 운영팀과 모니터링 정보 공유 및 초기 점검 업무 분담
-
-## 7. 관련 문서
+## 6. 관련 문서
 
 | 문서 | 주요 내용 |
 |---|---|

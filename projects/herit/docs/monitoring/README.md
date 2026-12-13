@@ -11,7 +11,7 @@ Linux 서버 환경에서는 Zabbix와 Grafana를 활용하였으며, Amazon EKS
 | 구분 | Linux 서버 | Amazon EKS |
 |---|---|---|
 | 메트릭 수집 | Zabbix Agent | Prometheus |
-| 사용자 정의 메트릭 | UserParameter | ServiceMonitor |
+| 서비스별 메트릭 수집 설정 | UserParameter | ServiceMonitor |
 | 시각화 | Grafana | Grafana |
 | 주요 모니터링 대상 | 서버 리소스, IoT 데이터 수신 상태 | Node, Pod, Kubernetes 리소스, 애플리케이션 |
 
@@ -26,4 +26,4 @@ Linux 서버 환경에서는 Zabbix와 Grafana를 활용하였으며, Amazon EKS
 
 - [EKS 구축 및 운영](../eks/README.md)
 - [Logging 및 Observability](../observability/README.md)
-- [운영 자동화](../automation/README.md)
+- [운영 자동화](../ops-automation/README.md)

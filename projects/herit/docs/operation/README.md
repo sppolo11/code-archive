@@ -92,7 +92,7 @@ flowchart LR
 - 기간별 데이터 분할 복구 스크립트 구성
 - 서비스 이용 시간대를 고려한 야간 복구 일정 적용
 
-MariaDB 버전 업그레이드 이후 기존 테이블에서 파티션 삭제가 실패한 정확한 내부 원인까지는 확인하지 못했다. 동일한 구조의 신규 테이블에서 파티션 삭제가 정상적으로 동작하는 것을 확인하여 테이블 재구성 방식으로 대응했다.
+동일한 구조의 신규 테이블에서 데이터 적재와 파티션 자동 삭제가 정상적으로 동작하는 것을 확인하여 테이블 재구성 방식으로 대응했다.
 
 ## 3. RDS Read Replica 복제 지연 대응
 
@@ -121,7 +121,7 @@ CPU 사용률과 Replication Lag이 동시에 증가하는 상황을 확인하�
 | 문서 | 주요 내용 |
 |---|---|
 | [EKS Storage 구성 및 운영](../eks/05-storage.md) | CSI 리소스 사용 문제 대응 및 로그 저장 구조 개선 |
-| [EKS Networking](../eks/06-networking.md) | Load Balancer 구성 및 서비스 네트워크 관리 |
+| [EKS Networking](../eks/06-network.md) | Load Balancer 구성 및 서비스 네트워크 관리 |
 | [Logging 및 Observability](../observability/README.md) | Loki OOMKilled 대응 및 전용 Worker Node 구성 |
-| [운영 자동화](../automation/README.md) | 데이터 수신 상태 점검, 백업 및 데이터 추출 자동화 |
+| [운영 자동화](../ops-automation/README.md) | 데이터 수신 상태 점검, 백업 및 데이터 추출 자동화 |
 | [AWS 데이터 파이프라인](../data/README.md) | 회원 VOC 대응 및 반복 데이터 조회 업무 개선 |

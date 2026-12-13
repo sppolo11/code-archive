@@ -49,7 +49,7 @@ Slack, Zabbix 및 Grafana를 연계하여 운영자가 작업 결과와 서비�
 
 | 문서 | 주요 내용 |
 |---|---|
-| [E-Gateway 데이터 수신 모니터링](./gateway-monitoring.md) | 데이터 수신 상태 감시, Slack 알림, 수신율 및 마지막 수신 시각 수집 |
+| [E-Gateway 데이터 수신 모니터링](./e-gateway-monitoring.md) | 데이터 수신 상태 감시, Slack 알림, 수신율 및 마지막 수신 시각 수집 |
 | [RDS 데이터 백업 및 과거 데이터 추출](./rds-data-backup.md) | S3 백업, 데이터 복원 및 추출 작업 개선 |
 | [RDS 스냅샷 관리](./rds-snapshot.md) | 월간 스냅샷 생성 및 정리 자동화 |
 | [Redshift 분석용 데이터 전달](./redshift-data-export.md) | 분석용 데이터 가공 및 별도 AWS 계정으로 전달 |
