@@ -14,7 +14,7 @@ ssh-copy-id -i ~/.ssh/id_ed25519.pub user@192.168.0.1
 
 - 키를 통한 SSH 접속
 ```shell
-ssh -i ~/.ssh/id_ed25519.pub user@192.168.0.1
+ssh -i ~/.ssh/id_ed25519 user@192.168.0.1
 ```
 
 

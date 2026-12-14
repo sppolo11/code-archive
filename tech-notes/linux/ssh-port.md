@@ -8,8 +8,8 @@ vi /etc/ssh/sshd_config
 Port 10022
 ```
 
-```shell
 - 정상 변경 확인
+```shell
 sudo sshd -t
 ```
 
@@ -27,6 +27,11 @@ sudo ufw allow 10022/tcp
 ```shell
 sudo systemctl daemon-reload
 sudo systemctl restart ssh.socket
+```
+
+- 변경 적용 확인
+```shell
+sudo ss -lntp | grep ':10022'
 ```
 
 ---
@@ -77,10 +82,9 @@ sudo firewall-cmd --zone=public --add-port=10022/tcp --permanent
 sudo systemctl reload sshd
 ```
 
-- Listening 포트 확인
+- 변경 적용 확인
 ```shell
-sudo ss -lntp | grep sshd
+sudo ss -lntp | grep ':10022'
 ```
 
 - semanage 명령어가 없는 경우 Rocky Linux에서는 `sudo dnf install -y policycoreutils-python-utils`로 설치.
-

@@ -89,7 +89,7 @@ nmcli connection show
 
 - Static IP 설정
 ```shell
-sudo nmcli connection modify "eno1" \    
+sudo nmcli connection modify "eno1" \
   ipv4.addresses 192.168.100.202/24 \
   ipv4.gateway 192.168.100.2 \
   ipv4.dns "8.8.8.8,8.8.4.4" \

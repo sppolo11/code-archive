@@ -1,6 +1,6 @@
 # Timezone 변경
 
-### ubuntu & Rocky linix & AL2023
+### ubuntu & Rocky linux & AL2023
 
 - 현재 timezone 확인
 ```shell
