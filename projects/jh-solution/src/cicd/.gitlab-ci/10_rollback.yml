@@ -1,25 +1,19 @@
+
 .rollback_service_template:
   stage: rollback
 
-  tags:
-    - shell
-
   interruptible: false
 
+  resource_group: "${CI_PROJECT_NAMESPACE}/${CI_COMMIT_REF_NAME}"
+
   variables:
+    APP_DIR: "/srv/${CI_PROJECT_NAMESPACE}/app/${SERVICE}"
     DEPLOY_ENV: "${CI_COMMIT_REF_SLUG}"
     TARGET_IMAGE_TAG: ""
     ANSIBLE_HOST_KEY_CHECKING: "False"
 
-    APP_DIR: "/srv/${CI_PROJECT_NAMESPACE}/app/${SERVICE}"
-
-    REGISTRY_IMAGE: "${REGISTRY}/${CI_PROJECT_PATH}"
-    SERVICE: "${TYPE}-accounting"
-
-  resource_group: "${CI_COMMIT_BRANCH}-${SERVICE}"
-
   environment:
-    name: "${CI_COMMIT_BRANCH}/${SERVICE}"
+    name: "${SERVICE}/${CI_COMMIT_REF_NAME}"
 
   before_script:
     - |
@@ -40,43 +34,170 @@
 
     - |
       echo "=================================================="
-      echo "Deploy env  : ${DEPLOY_ENV}"
-      echo "TYPE"   : ${TYPE}"
-      echo "Service : ${SERVICE}"
-      echo "Image tag   : ${TARGET_IMAGE_TAG}"
-      echo "App dir     : ${APP_DIR}"
+      echo "Deploy env : ${DEPLOY_ENV}"
+      echo "Service    : ${SERVICE}"
+      echo "Type       : ${TYPE}"
+      echo "Image tag  : ${TARGET_IMAGE_TAG}"
+      echo "App dir    : ${APP_DIR}"
       echo "=================================================="
 
   script:
     - >
       ansible-playbook
-      -i ansible/inventory/hosts.yml
-      ansible/rollback.yml
-      -l "${DEPLOY_ENV}-${TYPE}"
+      -i cicd/ansible/inventory/hosts.yml
+      cicd/ansible/rollback.yml
+      -l "${DEPLOY_ENV}-${SERVICE}"
+
+
+################################
+# Backend Rollback
+################################
+
+rollback-backend-accounting-develop:
+  extends: .rollback_service_template
+
+  tags:
+    - shell
+
+  variables:
+    TYPE: "backend"
+    SERVICE: "${TYPE}-accounting"
 
   rules:
     - if: '$CI_COMMIT_BRANCH == "develop"'
       when: manual
-      allow_failure: false
-
-    - if: '$CI_COMMIT_BRANCH == "stg"'
-      when: manual
-      allow_failure: false
-
-    - if: '$CI_COMMIT_BRANCH == "main"'
-      when: manual
-      allow_failure: false
-    - when: never
+      allow_failure: true
 
 
-rollback-backend-service:
+rollback-backend-accounting-stg:
   extends: .rollback_service_template
+
+  tags:
+    - cloud-shell
+
   variables:
     TYPE: "backend"
+    SERVICE: "${TYPE}-accounting"
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "stg"'
+      when: manual
+      allow_failure: true
 
 
-rollback-frontend-service:
+rollback-backend-accounting-main:
   extends: .rollback_service_template
+
+  tags:
+    - cloud-shell
+
+  variables:
+    TYPE: "backend"
+    SERVICE: "${TYPE}-accounting"
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: manual
+      allow_failure: true
+
+
+################################
+# Frontend Rollback
+################################
+
+rollback-frontend-accounting-develop:
+  extends: .rollback_service_template
+
+  tags:
+    - shell
+
   variables:
     TYPE: "frontend"
+    SERVICE: "${TYPE}-accounting"
 
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+      when: manual
+      allow_failure: true
+
+
+rollback-frontend-accounting-stg:
+  extends: .rollback_service_template
+
+  tags:
+    - cloud-shell
+
+  variables:
+    TYPE: "frontend"
+    SERVICE: "${TYPE}-accounting"
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "stg"'
+      when: manual
+      allow_failure: true
+
+
+rollback-frontend-accounting-main:
+  extends: .rollback_service_template
+
+  tags:
+    - cloud-shell
+
+  variables:
+    TYPE: "frontend"
+    SERVICE: "${TYPE}-accounting"
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: manual
+      allow_failure: true
+
+
+
+
+
+
+
+
+# Rollback test 전용 JOB (feature/rollback 브랜치에서만 동작)
+#rollback-frontend-accounting-test:
+#  extends: .rollback_service_template
+#
+#  tags:
+#    - shell
+#
+#  resource_group: "${CI_PROJECT_NAMESPACE}/develop"
+#
+#  environment:
+#    name: "frontend-accounting/develop"
+#
+#  variables:
+#    TYPE: "frontend"
+#    SERVICE: "frontend-accounting"
+#    DEPLOY_ENV: "develop"
+#
+#  rules:
+#    - if: '$CI_COMMIT_BRANCH == "feature/rollback"'
+#      when: manual
+#      allow_failure: true
+#
+#rollback-backend-accounting-test:
+#  extends: .rollback_service_template
+#
+#  tags:
+#    - shell
+#
+#  resource_group: "${CI_PROJECT_NAMESPACE}/develop"
+#
+#  environment:
+#    name: "backend-accounting/develop"
+#
+#  variables:
+#    TYPE: "backend"
+#    SERVICE: "backend-accounting"
+#    DEPLOY_ENV: "develop"
+#
+#  rules:
+#    - if: '$CI_COMMIT_BRANCH == "feature/rollback"'
+#      when: manual
+#      allow_failure: true

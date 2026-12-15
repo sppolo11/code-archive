@@ -118,4 +118,4 @@ Grafana Dashboard를 운영팀과 공유하여 E-Gateway 데이터 수신 상태
 | 문서 | 주요 내용 |
 |---|---|
 | [Prometheus & Grafana Monitoring](./prometheus-grafana.md) | EKS 기반 모니터링 환경 구축 |
-| [E-Gateway 모니터링 자동화](../automation/gateway-monitoring.md) | 데이터 수신 상태 점검 및 알림 자동화 |
+| [E-Gateway 모니터링 자동화](../ops-automation/gateway-monitoring.md) | 데이터 수신 상태 점검 및 알림 자동화 |

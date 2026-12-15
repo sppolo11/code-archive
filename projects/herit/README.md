@@ -14,9 +14,9 @@ EC2 기반 서비스 운영 환경부터 Kubernetes 및 Amazon EKS로 전환하�
 | [GitOps](./docs/gitops/README.md) | Argo CD 기반 배포 환경 구성 및 운영 |
 | [Monitoring](./docs/monitoring/README.md) | Zabbix, Prometheus, Grafana 기반 모니터링 |
 | [Observability](./docs/observability/README.md) | Loki, Promtail 기반 로그 수집 및 조회 |
-| [Automation](./docs/automation/README.md) | 서비스 상태 점검, 데이터 백업 및 운영 자동화 |
+| [Automation](./docs/ops-automation/README.md) | 서비스 상태 점검, 데이터 백업 및 운영 자동화 |
 | [Data](./docs/data/README.md) | Lambda, S3, Glue, Athena 기반 데이터 파이프라인 |
-| [Operations](./docs/operations/README.md) | 서비스 운영 및 장애 대응 기록 |
+| [Operations](./docs/operation/README.md) | 서비스 운영 및 장애 대응 기록 |
 
 ## Source Code
 
