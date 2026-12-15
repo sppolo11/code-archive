@@ -237,7 +237,7 @@ flowchart TD
 | [rdsDataBackup](../../src/scripts/rdsDataBackup/) | RDS 데이터 추출, 압축, S3 백업 및 Slack 알림 |
 | [restoreData](../../src/scripts/restoreData/) | 기간별 백업 파일 다운로드, 데이터 추출 및 DB 적재 |
 
-## 19. 관련 문서
+## 9. 관련 문서
 
 - [RDS 스냅샷 관리 자동화](./rds-snapshot.md)
 - [Redshift 분석용 데이터 전달 자동화](./redshift-data-export.md)

@@ -725,12 +725,7 @@ prometheusOperator:
 
     annotations: 
       alb.ingress.kubernetes.io/backend-protocol: "HTTP"
-      # heviton.com
-      ## alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:ap-northeast-2:560767329952:certificate/76e69b80-25ed-473b-bf04-bc552b867bd7"
-      # herit.net
-      alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:ap-northeast-2:560767329952:certificate/6fb93cff-0d83-4ca2-af74-3e2f029166f7"
-      # heviton.co.kr
-      #alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:ap-northeast-2:560767329952:certificate/d94ca521-0492-4024-b64c-26167c2a73fb"
+      alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:ap-northeast-2:<AWS_ACCOUNT>:certificate/<ACM_ARN>"
       alb.ingress.kubernetes.io/group.name: "alb-private-web-eks"
       alb.ingress.kubernetes.io/group.order: "93"
       alb.ingress.kubernetes.io/healthcheck-path: "/"

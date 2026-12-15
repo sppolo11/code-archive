@@ -38,9 +38,9 @@ herit/
 │   ├── gitops/
 │   ├── monitoring/
 │   ├── observability/
-│   ├── automation/
+│   ├── ops-automation/
 │   ├── data/
-│   └── operations/
+│   └── operation/
 └── src/
     ├── cicd/
     ├── helm/
