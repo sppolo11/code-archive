@@ -34,7 +34,7 @@ fi
 #####               1. 반영 시작 알림 - slack               #####
 ############################################################
 
-curl -X POST --data-urlencode  "payload={\"channel\": \"#$SlackChannel\", \"username\": \"CodePipeline\", \"text\": \"$hostname : $Service ($BranchName) 서비스 반영 시작\", \"icon_emoji\": \":white_check_mark:\"}" <SLACK_WEBHOOK_URL>WA
+curl -X POST --data-urlencode  "payload={\"channel\": \"#$SlackChannel\", \"username\": \"CodePipeline\", \"text\": \"$hostname : $Service ($BranchName) 서비스 반영 시작\", \"icon_emoji\": \":white_check_mark:\"}" <SLACK_WEBHOOK>
 sleep 1
 
 ############################################################
@@ -53,14 +53,14 @@ sleep 5
 
 while [ `ps -ef | grep $Delimiter | grep -v grep | wc -l` -eq 1 ]
 do
-	curl -X POST --data-urlencode  "payload={\"channel\": \"#$SlackChannel\", \"username\": \"CodePipeline\", \"text\": \"$hostname : $Service ($BranchName) 서비스 중지가 정상적으로 되지 않아 10초 후 다시 시도 합니다\", \"icon_emoji\": \":x:\"}" <SLACK_WEBHOOK_URL>WA
+	curl -X POST --data-urlencode  "payload={\"channel\": \"#$SlackChannel\", \"username\": \"CodePipeline\", \"text\": \"$hostname : $Service ($BranchName) 서비스 중지가 정상적으로 되지 않아 10초 후 다시 시도 합니다\", \"icon_emoji\": \":x:\"}" <SLACK_WEBHOOK>
 	cd $BinDir
 	sleep 1
 	sh $Run stop
 	sleep 10
 done
 	
-curl -X POST --data-urlencode  "payload={\"channel\": \"#$SlackChannel\", \"username\": \"CodePipeline\", \"text\": \"$hostname : $Service ($BranchName) 서비스 중지 완료\", \"icon_emoji\": \":white_check_mark:\"}" <SLACK_WEBHOOK_URL>WA
+curl -X POST --data-urlencode  "payload={\"channel\": \"#$SlackChannel\", \"username\": \"CodePipeline\", \"text\": \"$hostname : $Service ($BranchName) 서비스 중지 완료\", \"icon_emoji\": \":white_check_mark:\"}" <SLACK_WEBHOOK>
 	
 sleep 1
 
@@ -80,14 +80,14 @@ sleep 5
 
 while [ `ps -ef | grep $Delimiter | grep -v grep | wc -l` -eq 0 ]
 do
-	curl -X POST --data-urlencode  "payload={\"channel\": \"#$SlackChannel\", \"username\": \"CodePipeline\", \"text\": \"$hostname : $Service ($BranchName) 서비스 시작이 정상적으로 되지 않아 10초 후 다시 시도 합니다\", \"icon_emoji\": \":x:\"}" <SLACK_WEBHOOK_URL>WA
+	curl -X POST --data-urlencode  "payload={\"channel\": \"#$SlackChannel\", \"username\": \"CodePipeline\", \"text\": \"$hostname : $Service ($BranchName) 서비스 시작이 정상적으로 되지 않아 10초 후 다시 시도 합니다\", \"icon_emoji\": \":x:\"}" <SLACK_WEBHOOK>
 	cd $BinDir
 	sleep 1
 	sh $Run start
 	sleep 10
 done
 
-curl -X POST --data-urlencode  "payload={\"channel\": \"#$SlackChannel\", \"username\": \"CodePipeline\", \"text\": \"$hostname : $Service ($BranchName) 서비스 시작 완료\", \"icon_emoji\": \":white_check_mark:\"}" <SLACK_WEBHOOK_URL>WA
+curl -X POST --data-urlencode  "payload={\"channel\": \"#$SlackChannel\", \"username\": \"CodePipeline\", \"text\": \"$hostname : $Service ($BranchName) 서비스 시작 완료\", \"icon_emoji\": \":white_check_mark:\"}" <SLACK_WEBHOOK>
 
 sleep 10
 
@@ -97,7 +97,7 @@ sleep 10
 	
 while [ `ps -ef | grep $Delimiter | grep -v grep | wc -l` -eq 0 ]
 do
-	curl -X POST --data-urlencode  "payload={\"channel\": \"#$SlackChannel\", \"username\": \"CodePipeline\", \"text\": \"$hostname : $Service ($BranchName) 서비스 시작이 정상적으로 되지 않아 확인이 필요합니다\", \"icon_emoji\": \":x:\"}" <SLACK_WEBHOOK_URL>WA
+	curl -X POST --data-urlencode  "payload={\"channel\": \"#$SlackChannel\", \"username\": \"CodePipeline\", \"text\": \"$hostname : $Service ($BranchName) 서비스 시작이 정상적으로 되지 않아 확인이 필요합니다\", \"icon_emoji\": \":x:\"}" <SLACK_WEBHOOK>
 	cd $BinDir
 	sleep 1
 	sh $Run start
@@ -110,4 +110,4 @@ sleep 1
 #####               6. 반영 완료 알림 - slack                #####
 #############################################################
 
-curl -X POST --data-urlencode  "payload={\"channel\": \"#$SlackChannel\", \"username\": \"CodePipeline\", \"text\": \"$hostname : $Service ($BranchName) 서비스 반영 완료 , CommitId : $CId\", \"icon_emoji\": \":white_check_mark:\"}" <SLACK_WEBHOOK_URL>WA
+curl -X POST --data-urlencode  "payload={\"channel\": \"#$SlackChannel\", \"username\": \"CodePipeline\", \"text\": \"$hostname : $Service ($BranchName) 서비스 반영 완료 , CommitId : $CId\", \"icon_emoji\": \":white_check_mark:\"}" <SLACK_WEBHOOK>

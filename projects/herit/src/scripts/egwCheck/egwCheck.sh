@@ -63,7 +63,7 @@ do
         if [ ${datacnt} != '0' ] ; then
             slack_msg=`echo "[${apt_name}] 데이터가 다시 들어오고 있습니다. (${imei})"`
             echo ${slack_msg}
-            #curl -X POST --data-urlencode  "payload={\"channel\": \"#egw-alarm\", \"username\": \"egw-alarm-bot\", \"text\": \"$msg\", \"icon_emoji\": \":skull:\"}" <SLACK_WEBHOOK_URL>WA
+            #curl -X POST --data-urlencode  "payload={\"channel\": \"#egw-alarm\", \"username\": \"egw-alarm-bot\", \"text\": \"$msg\", \"icon_emoji\": \":skull:\"}" <SLACK_WEBHOOK>
             curl -X POST --data-urlencode  "payload={\"channel\": \"${slack_channel}\", \"username\": \"egw-alarm-bot\", \"text\": \"${slack_msg}\", \"icon_emoji\": \":skull:\"}" ${slack_hook}
             sed -i "/${device_id}/s%{N}%{Y}%g" ${devicelist}                     # sed "/NURIT-XXXXXXXXXXXXXXXXXXX/s%\tN%\tY%g" ${list_file}  # sed "/pattern/s%변경전%변경후%g" 파일
             rm ${data_dir}/datacnt.sql

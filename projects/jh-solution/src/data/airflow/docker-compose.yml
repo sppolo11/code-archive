@@ -26,8 +26,8 @@ services:
       bash -c "
       airflow db migrate &&
       airflow users create
-      --username admin
-      --password jhsolution
+      --username <USERNAME>
+      --password <PASSWORD>
       --firstname admin
       --lastname jhsolution
       --role Admin
